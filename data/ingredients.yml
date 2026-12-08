@@ -30,6 +30,13 @@ liver:
   shelf_life: long_lasting
   notes: "Higado de res"
 
+beef_posta:
+  display: "Posta de res"
+  unit: g
+  section: protein
+  kind: protein
+  shelf_life: long_lasting
+
 pork:
   display: "Cerdo"
   unit: g
@@ -37,6 +44,13 @@ pork:
   kind: protein
   shelf_life: long_lasting
   notes: "Bondiola u otros cortes"
+
+pork_ribs:
+  display: "Costilla de cerdo"
+  unit: g
+  section: protein
+  kind: protein
+  shelf_life: long_lasting
 
 fish_salmon:
   display: "Salmón"
@@ -117,6 +131,35 @@ potato:
   shelf_life: fresh
   default_qty_g: 120
   max_times_week: 5
+
+potato_criolla:
+  display: "Papa criolla"
+  unit: g
+  section: carb
+  kind: carb
+  shelf_life: fresh
+
+potato_capira:
+  display: "Papa capira"
+  unit: g
+  section: carb
+  kind: carb
+  shelf_life: fresh
+  default_qty_g: 120
+
+potato_nevada:
+  display: "Papa nevada"
+  unit: g
+  section: carb
+  kind: carb
+  shelf_life: fresh
+
+corn_on_the_cob:
+  display: "Mazorca"
+  unit: units
+  section: carb
+  kind: carb
+  shelf_life: fresh
 
 platano_verde:
   display: "Plátano verde"
@@ -207,6 +250,13 @@ onion:
   kind: other
   shelf_life: fresh
 
+leek:
+  display: "Puerro"
+  unit: g
+  section: vegetable
+  kind: other
+  shelf_life: fresh
+
 avocado:
   display: "Aguacate"
   unit: g
@@ -231,6 +281,13 @@ red_onion:
 
 green_onion:
   display: "Cebolla larga"
+  unit: g
+  section: vegetable
+  kind: other
+  shelf_life: fresh
+
+chives:
+  display: "Cebollín"
   unit: g
   section: vegetable
   kind: other
@@ -287,6 +344,13 @@ green_bell_pepper:
 
 broccoli:
   display: "Brócoli"
+  unit: g
+  section: vegetable
+  kind: other
+  shelf_life: fresh
+
+bean_sprouts:
+  display: "Raíces chinas"
   unit: g
   section: vegetable
   kind: other
@@ -480,6 +544,48 @@ soy_sauce:
   kind: other
   shelf_life: long_lasting
 
+canned_tomatoes:
+  display: "Tomates en lata"
+  unit: g
+  section: condiment
+  kind: other
+  shelf_life: long_lasting
+
+worcestershire_sauce:
+  display: "Salsa inglesa"
+  unit: ml
+  section: condiment
+  kind: other
+  shelf_life: long_lasting
+
+mustard:
+  display: "Mostaza"
+  unit: g
+  section: condiment
+  kind: other
+  shelf_life: long_lasting
+
+liquid_smoke:
+  display: "Salsa de humo"
+  unit: ml
+  section: condiment
+  kind: other
+  shelf_life: long_lasting
+
+pineapple_pulp:
+  display: "Pulpa de piña"
+  unit: g
+  section: condiment
+  kind: other
+  shelf_life: fresh
+
+red_wine:
+  display: "Vino tinto"
+  unit: ml
+  section: condiment
+  kind: other
+  shelf_life: long_lasting
+
 tomato_sauce:
   display: "Salsa de tomate"
   unit: ml
@@ -508,6 +614,20 @@ mayonnaise:
   kind: other
   shelf_life: long_lasting
 
+burnt_sugar_syrup:
+  display: "Dulce quemado"
+  unit: ml
+  section: condiment
+  kind: other
+  shelf_life: long_lasting
+
+dark_cola:
+  display: "Cola oscura"
+  unit: ml
+  section: other
+  kind: other
+  shelf_life: long_lasting
+
 panela:
   display: "Panela"
   unit: g
@@ -529,9 +649,23 @@ achiote:
   kind: other
   shelf_life: long_lasting
 
+capers:
+  display: "Alcaparras"
+  unit: g
+  section: condiment
+  kind: other
+  shelf_life: long_lasting
+
 # ============================================================================
 # HERBS & SPICES
 # ============================================================================
+
+dried_guasca:
+  display: "Guasca seca"
+  unit: g
+  section: spice
+  kind: other
+  shelf_life: long_lasting
 
 bay_leaf:
   display: "Laurel"
