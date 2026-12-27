@@ -15,6 +15,9 @@ export function formatWeekRange(weekStart) {
   const fmt = (value, withYear) => new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', month: 'short', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) }).format(new Date(`${value}T00:00:00Z`));
   return `${fmt(weekStart, false)} – ${fmt(addDays(weekStart, 6), true)}`;
 }
+export function formatDay(date) {
+  return new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
+}
 export function formatMonth(month) {
   return new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${month}-01T00:00:00Z`));
 }

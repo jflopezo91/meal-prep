@@ -8,16 +8,12 @@ import { TripsView } from './components/TripsView';
 import { coverageSummary, weekSelectable } from './tripModel.js';
 import { CoverageBadge, WeekCoverage } from './components/CoverageBadge';
 import { Utensils, Calendar, Moon, Sun, ChevronLeft, ChevronRight, LogIn, LogOut } from 'lucide-react';
-import { createApiReader } from './readers/api';
-import { createStaticReader } from './readers/static';
+import { createReader } from './readers/index.js';
 import { validatePair, addDays } from './readers/shared.js';
 import { authStore } from './auth/authStore.js';
 import { initialWeek, mondayOf, todayIn, formatWeekRange, formatMonth, monthOf } from './dates.js';
 import { carbLabel, lunchCarbsByRecipe } from './carbs.js';
 
-const createReader = () => import.meta.env.VITE_READER_MODE === 'static'
-  ? createStaticReader('publication/index.json')
-  : createApiReader(import.meta.env.VITE_API_BASE_PATH || '/api/v1');
 let reader = createReader();
 const INITIAL_WEEK = initialWeek(import.meta.env.VITE_DEFAULT_FROM, todayIn());
 
@@ -44,13 +40,8 @@ function formatLocalDateTime(value) {
     timeStyle: 'short'
   }).format(date);
 }
-function readTheme() {
-  try { const saved = window.localStorage.getItem('theme'); if (saved === 'light' || saved === 'dark') return saved; } catch { /* browser storage may be disabled */ }
-  try { if (window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark'; } catch { /* optional browser feature */ }
-  return 'light';
-}
 
-function App() {
+function App({ theme, onToggleTheme }) {
   const [plan, setPlan] = useState(null);
   const [shoppingList, setShoppingList] = useState(null);
   const [selectedSlot, setSelectedSlot] = useState(null);
@@ -94,23 +85,6 @@ function App() {
   const [logoutError, setLogoutError] = useState(null);
   const requestGeneration = useRef(0);
   const hasPlan = useRef(false);
-
-  // Theme state
-  const [theme, setTheme] = useState(readTheme);
-
-  useEffect(() => {
-    const root = window.document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    try { window.localStorage.setItem('theme', theme); } catch { /* browser storage may be disabled */ }
-  }, [theme]);
-
-  const toggleTheme = () => {
-    setTheme(prev => prev === 'light' ? 'dark' : 'light');
-  };
 
   const loadData = useCallback(async (refresh = false) => {
     const generation = ++requestGeneration.current;
@@ -283,7 +257,7 @@ function App() {
               </button>
             ))}
             <button
-              onClick={toggleTheme}
+              onClick={onToggleTheme}
               className="p-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               aria-label="Toggle theme"
             >
