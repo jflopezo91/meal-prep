@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
+import { ChoreCard } from './ChoreCard';
 import { MealCard } from './MealCard';
 import { RecipeModal } from './RecipeModal';
 import { WeekendCard } from './WeekendCard';
@@ -69,6 +70,7 @@ export function HomeView({ theme, onToggleTheme }) {
         </button>
       </div>
       <TodayMeals day={day} error={error} onRetry={() => { setError(null); void load(); }} onSelect={setSelected} />
+      {day && <ChoreCard key={day.date} today={day.date} />}
       {selected && <RecipeModal slot={selected} onClose={() => setSelected(null)} />}
     </main>
   );

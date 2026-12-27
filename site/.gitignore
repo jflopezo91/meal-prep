@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Character model files: kept off GitHub and the public site
+public/characters/
