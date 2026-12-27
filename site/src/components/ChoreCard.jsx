@@ -13,7 +13,7 @@ function Character({ character }) {
     import('./characterScene.js').then(({ mountCharacter }) => { if (live) stop = mountCharacter(container.current, character); }).catch(() => {});
     return () => { live = false; stop?.(); };
   }, [character]);
-  return <div ref={container} aria-hidden="true" className="h-56 sm:h-64 w-full" />;
+  return <div ref={container} aria-hidden="true" className="relative overflow-hidden h-56 sm:h-64 w-full" />;
 }
 
 const doneKey = date => `chore:freezer:${date}`;

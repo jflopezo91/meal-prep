@@ -79,7 +79,8 @@ async function loadModel(url) {
 export function mountCharacter(container, character) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.domElement.style.display = 'block';
+  // Out of the layout: a canvas in the flow would keep its box from shrinking (e.g. when a phone rotates back).
+  Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0' });
   container.append(renderer.domElement);
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0x94a3b8, 2.4));
