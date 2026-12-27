@@ -63,6 +63,8 @@ React + Vite in `site/`, one codebase, two modes:
 - **API mode** (home app): reads and writes through `/api/v1`; editing code (`site/src/editing/`) loads only for logged-in users.
 - **Static mode** (public site): reads a published bundle; no editing.
 
+`Shell.jsx` holds the sidebar and picks the page from the address: Home (`#/`, today's meals) or Meal Prep (`#/meal-prep`, `App.jsx`). A new page is one route in `routes.js` and one link in `Shell.jsx`.
+
 Readers (`site/src/readers/`) give both modes the same data shapes, so views do not care where data came from. Pure logic sits in `*Model.js` files and is unit-tested; components stay thin.
 
 ## Trust in five lines
