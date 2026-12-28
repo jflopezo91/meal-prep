@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const HEIGHT = 2.4;
@@ -12,19 +13,64 @@ function part(geometry, color, [x, y, z], parent, scale = null) {
 }
 const ball = radius => new THREE.SphereGeometry(radius, 32, 24);
 
-// Tuerca: a teal box robot with a screen for a face and a bolt on its antenna.
-function tuerca() {
+// Copito: a round frost creature with a coral scarf, mittens and a tuft of ice crystals.
+function copito() {
   const root = new THREE.Group();
-  part(new THREE.BoxGeometry(1.1, 0.8, 0.8), 0x0f766e, [0, 0.75, 0], root);
-  part(new THREE.BoxGeometry(1.5, 1, 1), 0x2dd4bf, [0, 1.75, 0], root);
-  part(new THREE.BoxGeometry(1.2, 0.7, 0.06), 0x134e4a, [0, 1.75, 0.51], root);
-  for (const side of [-1, 1]) {
-    part(new THREE.BoxGeometry(0.16, 0.26, 0.05), 0xccfbf1, [side * 0.28, 1.8, 0.56], root);
-    part(new THREE.CylinderGeometry(0.1, 0.1, 0.7, 16), 0x5eead4, [side * 0.7, 0.75, 0], root);
-    part(new THREE.BoxGeometry(0.35, 0.35, 0.55), 0x115e59, [side * 0.3, 0.18, 0.08], root);
+  const SKIN = 0x8cc4ff, CORAL = 0xff6f61, NAVY = 0x27346b;
+  const outline = new THREE.SplineCurve([[0, 0.12], [0.6, 0.16], [0.95, 0.45], [1.02, 0.8], [0.93, 1.2], [0.78, 1.6], [0.48, 1.93], [0, 2.05]].map(([x, y]) => new THREE.Vector2(x, y)));
+  part(new THREE.LatheGeometry(outline.getPoints(48).map(point => point.setX(Math.max(point.x, 0))), 64), SKIN, [0, 0, 0], root);
+
+  const eyes = [-1, 1].map(side => {
+    const eye = new THREE.Group();
+    eye.position.set(side * 0.29, 1.5, 0.72);
+    eye.rotation.y = side * 0.3;
+    root.add(eye);
+    part(ball(0.17), 0x1b2145, [0, 0, 0], eye, [0.85, 1.15, 0.5]).material.roughness = 0.12;
+    part(ball(0.055), 0xffffff, [0.045, 0.08, 0.075], eye, [1, 1, 0.5]);
+    part(ball(0.028), 0xffffff, [-0.05, -0.07, 0.078], eye, [1, 1, 0.5]);
+    part(ball(0.12), 0xffa9b8, [side * 0.2, -0.25, 0.07], eye, [1, 0.6, 0.45]);
+    return eye;
+  });
+  part(new THREE.TorusGeometry(0.13, 0.03, 12, 32, Math.PI), 0x1b2145, [0, 1.4, 0.9], root).rotation.set(-0.3, 0, Math.PI);
+
+  part(new THREE.TorusGeometry(0.93, 0.14, 20, 64), CORAL, [0, 1.06, 0], root, [1, 1, 1.25]).rotation.x = Math.PI / 2;
+  const tail = part(new THREE.CapsuleGeometry(0.15, 0.4, 8, 20), CORAL, [0.42, 0.78, 0.98], root, [1, 1, 0.45]);
+  tail.rotation.set(-0.05, 0.35, 0.15);
+  part(ball(0.17), 0xffd9d2, [0.42, 1.04, 0.95], root, [1, 0.9, 0.6]);
+
+  const arms = [-1, 1].map(side => {
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.93, 0.86, 0.08);
+    root.add(arm);
+    part(new THREE.CapsuleGeometry(0.13, 0.28, 8, 20), SKIN, [0, -0.2, 0], arm);
+    part(ball(0.21), CORAL, [0, -0.48, 0], arm, [0.9, 1.05, 0.9]);
+    part(ball(0.09), CORAL, [-side * 0.17, -0.4, 0.08], arm);
+    return arm;
+  });
+  for (const side of [-1, 1]) part(ball(0.3), NAVY, [side * 0.42, 0.13, 0.2], root, [0.95, 0.6, 1.3]);
+
+  const tuft = new THREE.Group();
+  tuft.position.set(0, 1.98, 0);
+  root.add(tuft);
+  for (const [x, y, tilt, size] of [[0, 0.22, 0, 1], [-0.2, 0.12, 0.5, 0.72], [0.2, 0.12, -0.5, 0.72]]) {
+    const crystal = part(new THREE.OctahedronGeometry(0.17), 0x67e8f9, [x, y, 0], tuft, [size * 0.8, size * 2, size * 0.8]);
+    crystal.rotation.z = tilt;
+    Object.assign(crystal.material, { flatShading: true, roughness: 0.1, transparent: true, opacity: 0.88 });
   }
-  part(new THREE.CylinderGeometry(0.04, 0.04, 0.35, 12), 0x115e59, [0, 2.4, 0], root);
-  part(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 6), 0xfb7185, [0, 2.6, 0], root);
+
+  // `cheer` runs from 1 to 0 after a chore is marked done.
+  root.userData.animate = (time, cheer) => {
+    const blink = time % 3.7 < 0.14 ? 0.1 : 1;
+    for (const eye of eyes) eye.scale.y = blink;
+    const wave = Math.max(0, Math.sin(time * 0.7)); // waves for a few seconds, then rests
+    arms[0].rotation.z = -0.35 - Math.sin(time * 2) * 0.08 - cheer * 2.1;
+    arms[1].rotation.z = 0.35 + Math.min(1, wave * 3) * 1.9 + wave * Math.sin(time * 9) * 0.28 + cheer * (1 - Math.min(1, wave * 3)) * 2.1;
+    tuft.rotation.z = Math.sin(time * 2.4) * 0.07;
+    tail.rotation.z = 0.15 + Math.sin(time * 2) * 0.08;
+    const squash = Math.sin(time * 4) * 0.012;
+    root.scale.set(1 - squash, 1 + squash, 1 - squash);
+  };
+  root.userData.animate(1.2, 0);
   return root;
 }
 
@@ -43,13 +89,13 @@ function pomo() {
   part(new THREE.ConeGeometry(0.13, 0.3, 16), 0xf59e0b, [0, 1.32, 0.95], root).rotation.x = Math.PI / 2;
   return root;
 }
-const STAND_INS = { tuerca, pomo };
+const STAND_INS = { copito, pomo };
 
 // Any model, whatever its size or origin, stands centred on the floor at the same height.
 function fit(object) {
   const box = new THREE.Box3().setFromObject(object);
   const size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
-  const scale = HEIGHT / Math.max(size.x, size.y, size.z, 0.001);
+  const scale = HEIGHT / Math.max(size.x * 0.85, size.y, size.z * 0.85, 0.001);
   object.position.sub(new THREE.Vector3(centre.x, box.min.y, centre.z));
   const holder = new THREE.Group();
   holder.add(object);
@@ -75,7 +121,7 @@ async function loadModel(url) {
   return new GLTFLoader().parseAsync(data, '');
 }
 
-// Draws a character in `container`; returns a function that removes it. Throws when WebGL is unavailable.
+// Draws a character in `container`; returns { stop, cheer }. Throws when WebGL is unavailable.
 export function mountCharacter(container, character) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -83,16 +129,22 @@ export function mountCharacter(container, character) {
   Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0' });
   container.append(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x94a3b8, 2.4));
-  const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+  const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment();
+  const environment = pmrem.fromScene(room, 0.04);
+  room.dispose();
+  pmrem.dispose();
+  scene.environment = environment.texture;
+  scene.environmentIntensity = 0.55;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x94a3b8, 1));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.8);
   sun.position.set(2, 4, 5);
   scene.add(sun);
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
-  camera.position.set(0, 1.7, 5.6);
+  camera.position.set(0, 1.7, 6);
   camera.lookAt(0, 1.2, 0);
 
   let shown = fit(STAND_INS[character]());
-  let mixer = null, stopped = false;
+  let mixer = null, stopped = false, cheerUntil = 0;
   scene.add(shown);
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const draw = () => renderer.render(scene, camera);
@@ -113,7 +165,9 @@ export function mountCharacter(container, character) {
       mixer?.update((now - last) / 1000);
       last = now;
       shown.rotation.y = Math.sin(time * 0.8) * 0.5;
-      shown.position.y = mixer ? 0 : Math.abs(Math.sin(time * 2)) * 0.06;
+      const cheer = Math.max(0, Math.min(1, (cheerUntil - now) / 500)); // full, then eases out
+      shown.children[0].userData.animate?.(time, cheer);
+      shown.position.y = (mixer ? 0 : Math.abs(Math.sin(time * 2)) * 0.05) + cheer * Math.abs(Math.sin(time * 8)) * 0.3;
       draw();
     });
   }
@@ -128,12 +182,14 @@ export function mountCharacter(container, character) {
     draw();
   }).catch(() => {}); // the stand-in stays
 
-  return () => {
+  const stop = () => {
     stopped = true;
     observer.disconnect();
     renderer.setAnimationLoop(null);
     release(shown);
+    environment.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   };
+  return { stop, cheer: () => { cheerUntil = performance.now() + 1800; } };
 }
