@@ -1,0 +1,31 @@
+{
+  "cuts": [{ "below": -0.1, "near": [[-0.75, -0.08, 0.02], [-0.8, -0.35, 0.03], [-0.79, -0.75, 0.06]], "radius": 0.05, "slim": [0.09, -0.48], "farX": -0.55, "colours": [{ "above": -0.345, "at": [-0.75, -0.25, -0.29] }, { "at": [-0.65, -0.51, -0.23] }], "stain": 0.09 }],
+  "bones": [
+    { "name": "root", "parent": null, "at": [-0.112, -0.999, 0.048] },
+    { "name": "hips", "parent": "root", "at": [-0.105, -0.583, 0] },
+    { "name": "spine", "parent": "hips", "at": [-0.105, -0.375, 0] },
+    { "name": "chest", "parent": "spine", "at": [-0.105, -0.043, 0] },
+    { "name": "shoulderL", "parent": "chest", "at": [0.535, 0.125, 0.036] },
+    { "name": "upperArmL", "parent": "shoulderL", "at": [0.575, 0.175, 0.04] },
+    { "name": "forearmL", "parent": "upperArmL", "at": [0.66, 0.35, 0.048] },
+    { "name": "handL", "parent": "forearmL", "at": [0.72, 0.53, 0.075] },
+    { "name": "shoulderR", "parent": "chest", "at": [-0.66, 0.06, 0.01] },
+    { "name": "upperArmR", "parent": "shoulderR", "at": [-0.71, 0, 0.01] },
+    { "name": "forearmR", "parent": "upperArmR", "at": [-0.8, -0.3, 0.01] },
+    { "name": "handR", "parent": "forearmR", "at": [-0.795, -0.51, 0.04] },
+    { "name": "legL", "parent": "hips", "at": [0.121, -0.65, 0.015] },
+    { "name": "footL", "parent": "legL", "at": [0.121, -0.883, 0.015] },
+    { "name": "legR", "parent": "hips", "at": [-0.336, -0.65, 0.015] },
+    { "name": "footR", "parent": "legR", "at": [-0.336, -0.883, 0.015] },
+    { "name": "tuckR", "parent": "spine", "at": [-0.72, -0.35, 0.02] }
+  ],
+  "tuck": "tuckR",
+  "trunk": [["hips", -0.62], ["spine", -0.35], ["chest", -0.08]],
+  "limbs": [
+    { "bones": ["shoulderL", "upperArmL", "forearmL", "handL"], "blend": [0.05, 0.05, 0.08, 0.035], "tip": [0.78, 0.99, 0.13], "reach": [0.88, 1.06], "radius": [0.07, 0.16] },
+    { "bones": ["shoulderR", "upperArmR", "forearmR", "handR"], "blend": [0.09, 0.09, 0.08, 0.035], "tip": [-0.8, -0.8, 0.03], "reach": [0.68, 1.0], "radius": [0.07, 0.17] },
+    { "bones": ["legL", "footL"], "blend": [0, 0.025], "tip": [0.121, -1, 0.015], "floor": -0.86, "reach": [0, 0.3], "radius": [9, 10] },
+    { "bones": ["legR", "footR"], "blend": [0, 0.025], "tip": [-0.336, -1, 0.015], "floor": -0.86, "reach": [0, 0.3], "radius": [9, 10] }
+  ],
+  "smoothing": 4
+}

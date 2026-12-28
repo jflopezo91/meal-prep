@@ -4,6 +4,7 @@ import { createReader } from '../readers/index.js';
 import { formatDay } from '../dates.js';
 import { assigneeFor, loadFreezerChore } from '../choreModel.js';
 import { cn } from '../lib/utils';
+import { Celebration } from './Celebration.jsx';
 
 function Character({ character, scenery, done }) {
   const container = useRef(null);
@@ -31,6 +32,7 @@ export function ChoreCard({ today }) {
   const [error, setError] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const [done, setDone] = useState(() => readDone(today));
+  const [bursts, setBursts] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -43,6 +45,7 @@ export function ChoreCard({ today }) {
   const toggle = () => {
     const next = !done;
     setDone(next);
+    if (next) setBursts(count => count + 1);
     try { if (next) window.localStorage.setItem(doneKey(today), '1'); else window.localStorage.removeItem(doneKey(today)); } catch { /* browser storage may be disabled */ }
   };
 
@@ -52,8 +55,9 @@ export function ChoreCard({ today }) {
   const { items = [], forDate, hasPlan } = chore ?? {};
   return (
     <section aria-label="Today's chore" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden grid sm:grid-cols-[15rem_1fr]">
-      <div className="bg-gradient-to-b from-sky-100 to-indigo-100 dark:from-sky-950 dark:to-indigo-950">
+      <div className="relative bg-gradient-to-b from-sky-100 to-indigo-100 dark:from-sky-950 dark:to-indigo-950">
         <Character character={person.character} scenery={person.scenery} done={done} />
+        {done && bursts > 0 && <Celebration key={bursts} />}
       </div>
       {!chore ? <p className="p-5 text-sm text-slate-500">Loading today's chore…</p> : <div className="p-5 flex flex-col gap-4">
         <div>
@@ -70,6 +74,7 @@ export function ChoreCard({ today }) {
               </li>
             ))}
           </ul>
+          <p role="status" className="text-sm font-medium text-emerald-700 dark:text-emerald-300 empty:hidden">{done ? `Nice work, ${person.name}! Tomorrow is sorted.` : ''}</p>
           <button onClick={toggle} aria-pressed={done}
             className={cn('mt-auto self-start min-h-11 px-4 inline-flex items-center gap-2 rounded-lg text-sm font-medium', done ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100' : 'bg-indigo-600 text-white')}>
             <Check size={18} />{done ? 'Done' : 'Mark as done'}

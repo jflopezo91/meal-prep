@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { release } from './common.js';
+import { townActor } from './townActor.js';
 import { PICTURES, SUN_FROM, daylight, painted, placeCamera, randomiser } from './townShared.js';
 import tall1 from '../../assets/town/tall.webp';
 import tall2 from '../../assets/town/tall@2x.webp';
@@ -11,6 +12,11 @@ import panorama2 from '../../assets/town/panorama@2x.webp';
 // A small shopping lane on a late morning. The street never changes, so it is a picture rendered ahead of time (see
 // scripts/town/); only the character, its shadow and a few drifting details are drawn each frame.
 
+// He walks in on a visit's first look at the town. Coming back within five minutes finds him already standing there.
+const AGAIN_AFTER = 5 * 60 * 1000;
+let lastArrival = -Infinity;
+
+const { smoothstep } = THREE.MathUtils;
 const FILES = { tall: [tall1, tall2], wide: [wide1, wide2], panorama: [panorama1, panorama2] };
 const SHADE = '#4a3f66';
 const WAITING = ['#829fa9', '#9ba4a2', '#958f87', '#937b6d', '#d0b39b', '#e3c5aa'];
@@ -101,11 +107,15 @@ function liveLayers(scene) {
     return mesh;
   };
   const floor = (width, depth) => new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2);
-  const shadow = new THREE.Mesh(floor(9, 5.5), new THREE.ShadowMaterial({ color: SHADE, opacity: 0.45 }));
+  const shadow = new THREE.Mesh(floor(16, 5.5), new THREE.ShadowMaterial({ color: SHADE, opacity: 0.45 }));
   shadow.position.set(0, 0.004, -0.6);
   shadow.receiveShadow = true;
   group.add(shadow);
-  const contact = card(floor(1, 1), { map: blob(), color: '#3b3550', opacity: 0.6 }, [0, 0.008, 0.02]);
+  // Contact shadows: a dark one under each sole and a faint one under the body.
+  const soft = blob(), dark = blob(0.5);
+  const under = card(floor(1.35, 0.85), { map: soft, color: '#3b3550', opacity: 0 }, [0, 0.007, 0]);
+  const soles = [0.008, 0.009].map(y => card(floor(0.54, 0.74).translate(0, 0, 0.03), { map: dark, color: '#3b3550', opacity: 0 }, [0, y, 0]));
+  const puffs = Array.from({ length: 6 }, () => card(new THREE.PlaneGeometry(1, 1), { map: soft, color: '#fff4e6', opacity: 0 }, [0, 0, 0]));
   const shade = card(floor(2.6, 1.6), { map: dapple(), color: SHADE, opacity: 0.2 }, [-1.75, 0.006, 0.75]);
 
   const corner = new THREE.Group(); // swings around the picture's upper left corner
@@ -115,9 +125,9 @@ function liveLayers(scene) {
 
   const petalShape = new THREE.CircleGeometry(0.035, 8).scale(1, 0.65, 1);
   const petals = ['#f58fa6', '#ffd9d2', '#f58fa6'].map((color, i) => card(petalShape, { color, side: THREE.DoubleSide }, [-1.3 - i * 0.2, -5, -1.4 - i * 0.3]));
-  const random = randomiser(3), speck = blob();
+  const random = randomiser(3);
   const dust = Array.from({ length: 9 }, () => {
-    const mote = card(new THREE.PlaneGeometry(1, 1), { map: speck, color: '#fff6df', opacity: 0 }, [0, 0, 0]);
+    const mote = card(new THREE.PlaneGeometry(1, 1), { map: soft, color: '#fff6df', opacity: 0 }, [0, 0, 0]);
     mote.scale.setScalar(random(0.02, 0.045));
     return Object.assign(mote, { home: { x: random(0.95, 1.7) * (random() > 0.5 ? 1 : -1), y: random(0.3, 1.5), z: random(-1.2, 0.6), phase: random(0, 6.3) } });
   });
@@ -131,13 +141,30 @@ function liveLayers(scene) {
       corner.position.y += 0.05;
       corner.scale.setScalar(THREE.MathUtils.clamp(camera.aspect / 1.59, 0.78, 1) * 0.62);
     },
-    animate(time, shown) {
+    animate(time, actor) { // `actor` tells where the character's soles and body are; null until he is there
       corner.rotation.z = Math.sin(time * 1.15) * 0.018 + Math.sin(time * 0.71 + 1) * 0.012;
       shade.position.x = -1.75 + Math.sin(time * 0.9) * 0.05;
-      const lift = Math.min(1, (shown?.position.y ?? 0) / 0.3);
-      contact.visible = Boolean(shown);
-      contact.material.opacity = 0.62 - lift * 0.3;
-      contact.scale.set(1.75 * (1 + lift * 0.1), 1, 1 * (1 + lift * 0.1));
+      under.visible = Boolean(actor);
+      for (const mesh of [...soles, ...puffs]) mesh.visible = Boolean(actor);
+      if (actor) {
+        under.position.set(actor.x, under.position.y, actor.z);
+        under.material.opacity = 0.32 * (1 - 0.6 * smoothstep(actor.up, 0, 0.4));
+        actor.feet.forEach(({ x, z, up, yaw }, i) => {
+          soles[i].position.set(x, soles[i].position.y, z);
+          soles[i].rotation.y = THREE.MathUtils.degToRad(yaw);
+          soles[i].scale.setScalar(1 + 1.2 * up);
+          soles[i].material.opacity = 0.75 * (1 - smoothstep(up, 0, 0.12));
+        });
+        puffs.forEach((puff, i) => {
+          const dust = actor.puffs[i], age = dust ? (actor.clock - dust.born) / 0.4 : 1;
+          puff.visible = age < 1;
+          if (!puff.visible) return;
+          const away = 0.2 + 0.12 * Math.sqrt(age);
+          puff.position.set(dust.x + Math.cos(dust.angle) * away * 1.4, 0.05 + 0.06 * age, dust.z + Math.sin(dust.angle) * away);
+          puff.scale.setScalar(0.14 + 0.2 * Math.sqrt(age));
+          puff.material.opacity = 0.7 * (1 - age);
+        });
+      }
       petals.forEach((petal, i) => {
         const t = ((time + i * 4.1) % 12.3) / 7; // falls for 7 s, then rests out of sight
         petal.visible = t < 1;
@@ -181,8 +208,11 @@ export function townStage({ renderer, scene, camera }) {
   // The same sun as in the picture. The softer light around it only matters to the character.
   scene.add(new THREE.HemisphereLight('#a9d0f4', '#f0c49a', 0.75));
   const sun = new THREE.DirectionalLight('#ffe8c2', 2.9);
-  sun.position.copy(SUN_FROM).multiplyScalar(9);
-  sun.target.position.set(0.4, 0.8, -0.4);
+  const light = (x, z) => { // follows him, so that his shadow is complete wherever he is
+    sun.position.copy(SUN_FROM).multiplyScalar(9).add(new THREE.Vector3(x, 0, z));
+    sun.target.position.set(0.4 + x, 0.8, -0.4 + z);
+  };
+  light(0, 0);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.radius = 4;
@@ -206,6 +236,11 @@ export function townStage({ renderer, scene, camera }) {
   picture.frustumCulled = false;
   picture.renderOrder = -1;
   scene.add(picture);
+
+  // He waits out of sight until the street is there to walk into and enough of the card can be seen.
+  let actor = null, last = null, seen = typeof IntersectionObserver === 'undefined', waited = 0, joys = 0;
+  const watcher = seen ? null : new IntersectionObserver(entries => { seen = entries.at(-1).intersectionRatio >= 0.4; }, { threshold: [0, 0.4, 0.8] });
+  watcher?.observe(renderer.domElement);
 
   let shownAspect = 0, wanted = '', stopped = false;
   const draw = () => renderer.render(scene, camera);
@@ -240,19 +275,33 @@ export function townStage({ renderer, scene, camera }) {
       load();
     },
     adopt(shown, isModel) {
+      actor = townActor(shown);
       environment = daylight(renderer); // made only now, so it does not hold up the picture
       scene.environment = environment.texture;
       scene.environmentIntensity = 0.5;
       if (isModel) shown.traverse(node => { if (node.isMesh) for (const material of [node.material].flat()) if (material.isMeshStandardMaterial) dressMaterial(material); });
     },
-    pose(shown, { time, cheer, spin }) {
-      shown.rotation.y = Math.sin(time * 0.8) * 0.35 - spin * spin * Math.PI * 2; // one full turn that slows down
-      shown.position.y = Math.abs(Math.sin(time * 2)) * 0.05 + cheer * Math.abs(Math.sin(time * 8)) * 0.3;
+    pose(shown, { time, cheers }) {
+      if (still) { if (!actor.state.started) actor.rest(); return; }
+      const delta = Math.min(0.05, Math.max(0, time - (last ?? time))); // a pause never skips part of the walk
+      last = time;
+      if (cheers > joys) { joys = cheers; actor.celebrate(); }
+      if (actor.state.started) actor.play(delta);
+      else {
+        waited += delta;
+        if (seen && (shownAspect || waited > 1.2)) {
+          if (performance.now() - lastArrival > AGAIN_AFTER) actor.arrive(camera.aspect); else actor.greet();
+          lastArrival = performance.now();
+        }
+      }
+      shown.visible = actor.state.started;
+      light(actor.state.x - actor.home, actor.state.z);
     },
-    update(time, shown) { layers.animate(time, shown); },
+    update(time) { layers.animate(time, actor?.state.started ? actor.state : null); },
     draw,
     dispose() {
       stopped = true;
+      watcher?.disconnect();
       uniforms.map.value.dispose();
       picture.geometry.dispose();
       picture.material.dispose();

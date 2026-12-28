@@ -97,6 +97,7 @@ const STAND_INS = { copito, pomo };
 
 // Any model, whatever its size or origin, stands centred on the floor at the same height.
 function fit(object) {
+  object.updateMatrixWorld(true); // a model with joints is measured with its joints in place
   const box = new THREE.Box3().setFromObject(object);
   const size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
   const scale = HEIGHT / Math.max(size.x * 0.85, size.y, size.z * 0.85, 0.001);
@@ -105,6 +106,7 @@ function fit(object) {
     if (!node.isMesh) return;
     node.castShadow = true;
     node.receiveShadow = true;
+    if (node.isSkinnedMesh) node.frustumCulled = false; // its joints carry it away from where it was measured
     for (const material of [node.material].flat()) if (material.map) material.map.anisotropy = 8; // keeps textures sharp at an angle
   });
   const holder = new THREE.Group();
@@ -124,7 +126,8 @@ async function loadModel(url) {
 // A stage owns everything around the character: backdrop, light, camera and how the character moves.
 //   resize?(width, height)   after the camera's aspect changes
 //   adopt?(shown, isModel)   once, when the character is ready (e.g. to adjust its materials)
-//   pose(shown, state)       place the character; state is { time, cheer, spin, isModel }, cheer and spin run 1 to 0
+//   pose(shown, state)       place the character; state is { time, cheer, spin, cheers, isModel }: cheer and spin run
+//                            1 to 0 after each "done", cheers counts them
 //   update(time, shown)      move the scenery; shown is null until the character is ready
 //   draw(), dispose()        dispose frees all the stage made, but not the character
 const STAGES = { sea: seaStage, town: townStage };
@@ -142,7 +145,7 @@ export function mountCharacter(container, character, stageName) {
   const stage = STAGES[stageName]({ renderer, scene, camera });
 
   let shown = null; // empty until the model file has loaded or turned out to be missing
-  let isModel = false, mixer = null, stopped = false, cheerUntil = 0;
+  let isModel = false, mixer = null, stopped = false, cheerUntil = 0, cheers = 0;
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const frame = now => {
     const time = now / 1000;
@@ -150,7 +153,7 @@ export function mountCharacter(container, character, stageName) {
       const cheer = Math.max(0, Math.min(1, (cheerUntil - now) / 500)); // full, then eases out
       const spin = Math.max(0, Math.min(1, (cheerUntil - now) / CHEER_MS));
       shown.children[0].userData.animate?.(time, cheer);
-      stage.pose(shown, { time, cheer, spin, isModel });
+      stage.pose(shown, { time, cheer, spin, cheers, isModel });
     }
     stage.update(time, shown);
     stage.draw();
@@ -184,20 +187,24 @@ export function mountCharacter(container, character, stageName) {
     if (still) drawStill();
   };
   loadModel(`${import.meta.env.BASE_URL}characters/${character}.glb`).catch(() => null).then(model => {
-    if (stopped) { if (model) release(model.scene); return; }
+    if (stopped) { if (model) free(model.scene); return; }
     if (!model) { show(STAND_INS[character](), false); return; }
     show(model.scene, true);
     if (model.animations.length && !still) { mixer = new THREE.AnimationMixer(model.scene); mixer.clipAction(model.animations[0]).play(); }
   });
 
+  const free = object => {
+    object.traverse(node => node.skeleton?.dispose());
+    release(object);
+  };
   const stop = () => {
     stopped = true;
     observer.disconnect();
     renderer.setAnimationLoop(null);
-    if (shown) release(shown);
+    if (shown) free(shown);
     stage.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   };
-  return { stop, cheer: () => { cheerUntil = performance.now() + CHEER_MS; } };
+  return { stop, cheer: () => { cheerUntil = performance.now() + CHEER_MS; cheers += 1; } };
 }
