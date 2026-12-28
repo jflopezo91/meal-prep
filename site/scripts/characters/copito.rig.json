@@ -1,5 +1,6 @@
 {
   "cuts": [{ "below": -0.1, "near": [[-0.75, -0.08, 0.02], [-0.8, -0.35, 0.03], [-0.79, -0.75, 0.06]], "radius": 0.05, "slim": [0.09, -0.48], "farX": -0.55, "colours": [{ "above": -0.345, "at": [-0.75, -0.25, -0.29] }, { "at": [-0.65, -0.51, -0.23] }], "stain": 0.09 }],
+  "sockets": [{ "at": [0.556, 0.15, 0.04], "out": [1, 0.1, 0], "tip": [0.78, 0.99, 0.13], "into": [-0.05, -0.1, 0], "narrow": 0.6, "colour": [0.55, 0.03, 0.04] }],
   "bones": [
     { "name": "root", "parent": null, "at": [-0.112, -0.999, 0.048] },
     { "name": "hips", "parent": "root", "at": [-0.105, -0.583, 0] },
@@ -22,7 +23,7 @@
   "tuck": "tuckR",
   "trunk": [["hips", -0.62], ["spine", -0.35], ["chest", -0.08]],
   "limbs": [
-    { "bones": ["shoulderL", "upperArmL", "forearmL", "handL"], "blend": [0.05, 0.05, 0.08, 0.035], "tip": [0.78, 0.99, 0.13], "reach": [0.88, 1.06], "radius": [0.07, 0.16] },
+    { "bones": ["shoulderL", "upperArmL", "forearmL", "handL"], "blend": [0.05, 0.05, 0.08, 0.035], "tip": [0.78, 0.99, 0.13], "reach": [9, 10], "radius": [9, 10] },
     { "bones": ["shoulderR", "upperArmR", "forearmR", "handR"], "blend": [0.09, 0.09, 0.08, 0.035], "tip": [-0.8, -0.8, 0.03], "reach": [0.68, 1.0], "radius": [0.07, 0.17] },
     { "bones": ["legL", "footL"], "blend": [0, 0.025], "tip": [0.121, -1, 0.015], "floor": -0.86, "reach": [0, 0.3], "radius": [9, 10] },
     { "bones": ["legR", "footR"], "blend": [0, 0.025], "tip": [-0.336, -1, 0.015], "floor": -0.86, "reach": [0, 0.3], "radius": [9, 10] }

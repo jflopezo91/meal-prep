@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { separate, skinWeights, strongest, weld } from '../scripts/characters/skin.mjs';
+import { detach, separate, skinWeights, strongest, weld } from '../scripts/characters/skin.mjs';
 
 // A closed box between two corners, as quads split into triangles.
 function box([x0, y0, z0], [x1, y1, z1], start) {
@@ -49,4 +49,28 @@ test('separating two parts leaves two closed surfaces', () => {
   assert.ok([...edges.values()].every(count => count === 2));
   assert.equal(new Set(result.ids.map(root)).size, 2);
   assert.equal(result.seams.length, 1);
+});
+
+test('a detached limb leaves the body closed and takes a closed stub with it', () => {
+  // A limb of square rings along x, standing out of a block.
+  const rings = [[-1, 1], [0, 1], [0.1, 0.2], [0.5, 0.2], [1, 0.2]];
+  const positions = rings.flatMap(([x, r]) => [[x, -r, -r], [x, -r, r], [x, r, r], [x, r, -r]]), faces = [[0, 2, 3], [0, 1, 2], [16, 19, 18], [16, 18, 17]];
+  for (let ring = 0; ring < rings.length - 1; ring += 1) {
+    for (let i = 0; i < 4; i += 1) { const a = ring * 4 + i, b = ring * 4 + (i + 1) % 4; faces.push([a, b + 4, b], [a, a + 4, b + 4]); }
+  }
+  const mesh = { positions, faces, normals: positions.map(() => [0, 1, 0]), uvs: positions.map(() => [0, 0]) };
+  const result = detach(mesh, { at: [0.3, 0, 0], out: [1, 0, 0], tip: [1, 0, 0], into: [-0.3, 0, 0], narrow: 0.5, colour: [0, 1, 1] });
+  const edges = new Map(), parts = new Map();
+  const root = id => { let at = id; while (parts.has(at) && parts.get(at) !== at) at = parts.get(at); return at; };
+  for (const face of result.faces) {
+    face.map(i => result.ids[i]).forEach((a, i, ids) => {
+      const b = ids[(i + 1) % 3];
+      edges.set(`${a},${b}`, (edges.get(`${a},${b}`) ?? 0) + 1);
+      parts.set(root(a), root(b));
+    });
+  }
+  // Every edge is met once from each side, and the two parts no longer hang together.
+  for (const [key, count] of edges) assert.ok(count === 1 && edges.get(key.split(',').reverse().join()) === 1, key);
+  assert.equal(new Set(result.ids.map(root)).size, 2);
+  assert.deepEqual(result.positions.slice(0, positions.length), positions);
 });

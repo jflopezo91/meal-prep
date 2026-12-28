@@ -227,6 +227,68 @@ export function separate(mesh, { below, near, radius, slim: [slimRadius, slimAbo
   return { positions, normals, uvs, faces: result, ids: split, scar, seams: pieces.map(piece => piece.map(({ a }) => points[a])) };
 }
 
+// Cuts a limb off where it leaves the body, so that the joints can carry it somewhere else without dragging the body's
+// skin along. The cut is the plane through `at` that faces `out`; the limb is what hangs together with `tip` beyond it.
+// Faces across the plane go with the limb. The body's hole gets a lid. The limb gets a stub that reaches `into` the body from the middle of the cut, `narrow`
+// times as wide, and keeps the two looking joined. Where the sculpture put it, the limb looks as before.
+export function detach(mesh, { at, out, tip, into, narrow, colour }) {
+  const ids = mesh.ids ?? weld(mesh.positions), points = [];
+  ids.forEach((id, i) => { points[id] = mesh.positions[i]; });
+  const faces = mesh.faces.map(face => face.map(i => ids[i])), links = neighbours(faces, points.length);
+  const long = Math.hypot(...out), axis = out.map(value => value / long);
+  const beyond = id => axis.reduce((sum, value, k) => sum + value * (points[id][k] - at[k]), 0) > 0;
+  const limb = new Set([nearest(points, tip)]);
+  for (const id of limb) for (const other of links[id]) if (beyond(other)) limb.add(other);
+  // Faces that cross the plane go with the limb, so that the rim lies flat on the body and leaves no stump there.
+  const mine = faces.map(face => face.some(id => limb.has(id))), owner = new Map();
+  faces.forEach((face, f) => face.forEach((a, i) => owner.set(`${a}_${face[(i + 1) % 3]}`, f)));
+  // The rim: edges of the limb, as corners of the mesh, whose other face stays with the body.
+  const rim = [];
+  faces.forEach((face, f) => face.forEach((a, i) => {
+    const j = (i + 1) % 3, other = owner.get(`${face[j]}_${a}`);
+    if (mine[f] && !mine[other]) rim.push([mesh.faces[f][i], mesh.faces[f][j]]);
+  }));
+  if (!rim.length || rim.length > 64) throw new Error('The cut does not run across the limb alone');
+
+  const positions = [...mesh.positions], normals = [...mesh.normals], uvs = [...mesh.uvs], split = [...ids], result = mesh.faces.map(face => [...face]);
+  let next = split.reduce((most, id) => Math.max(most, id), 0) + 1;
+  const add = (position, normal, uv, id) => { positions.push(position); normals.push(normal); uvs.push(uv); split.push(id); return positions.length - 1; };
+  const centre = [0, 1, 2].map(k => rim.reduce((sum, [a]) => sum + mesh.positions[a][k], 0) / rim.length), plain = mesh.uvs[nearest(mesh.positions, colour)];
+  const deep = place => place.map((value, k) => centre[k] + (value - centre[k]) * narrow + into[k]);
+  // Corners on the rim move with the limb from now on, so the limb gets its own.
+  const copies = new Map(), twins = new Map(), inner = new Map();
+  const own = i => {
+    if (!twins.has(ids[i])) twins.set(ids[i], next++);
+    if (!copies.has(i)) copies.set(i, add(mesh.positions[i], mesh.normals[i], mesh.uvs[i], twins.get(ids[i])));
+    return copies.get(i);
+  };
+  const sunk = i => {
+    if (!inner.has(ids[i])) inner.set(ids[i], add(deep(mesh.positions[i]), mesh.normals[i], mesh.uvs[i], next++));
+    return inner.get(ids[i]);
+  };
+  const onRim = new Set(rim.map(([a]) => ids[a]));
+  faces.forEach((face, f) => face.forEach((id, k) => { if (mine[f] && onRim.has(id)) result[f][k] = own(mesh.faces[f][k]); }));
+  const flush = Math.max(...rim.map(([a]) => axis.reduce((sum, value, k) => sum + value * (mesh.positions[a][k] - centre[k]), 0)));
+  const lid = add(centre.map((value, k) => value + axis[k] * flush / 2), axis, plain, next++), end = add(centre.map((value, k) => value + into[k]), axis.map(value => -value), plain, next++);
+  for (const [a, b] of rim) {
+    result.push([lid, add(mesh.positions[a], axis, plain, ids[a]), add(mesh.positions[b], axis, plain, ids[b])]);
+    const [p, q, r, t] = [own(a), own(b), sunk(a), sunk(b)];
+    result.push([q, p, r], [q, r, t], [end, t, r]);
+  }
+  // The light directions on the rim still belong to the joined surface. Those left on the body come from it and the lid.
+  const sums = new Map();
+  for (const face of result) {
+    const [p, q, r] = face.map(i => positions[i]), u = q.map((value, k) => value - p[k]), v = r.map((value, k) => value - p[k]);
+    const across = [0, 1, 2].map(k => u[(k + 1) % 3] * v[(k + 2) % 3] - u[(k + 2) % 3] * v[(k + 1) % 3]); // as long as the face is large
+    for (const i of face) if (onRim.has(split[i])) sums.set(split[i], (sums.get(split[i]) ?? [0, 0, 0]).map((value, k) => value + across[k]));
+  }
+  split.forEach((id, i) => {
+    const sum = sums.get(id), size = sum && Math.hypot(...sum);
+    if (size > 1e-12) normals[i] = sum.map(value => value / size);
+  });
+  return { ...mesh, positions, normals, uvs, faces: result, ids: split };
+}
+
 // Weights per welded vertex: an array with one number per bone.
 export function skinWeights(points, faces, { bones, trunk, limbs, smoothing }) {
   const links = neighbours(faces, points.length), index = new Map(bones.map(({ name }, i) => [name, i])), at = name => bones[index.get(name)].at;

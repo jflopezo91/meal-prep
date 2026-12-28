@@ -141,3 +141,43 @@ test('neither arm freezes while he catches his balance', () => {
     assert.ok(Math.min(...paths) >= 15 && Math.min(...paths) >= 0.65 * Math.max(...paths), `${width} px wide: ${paths}`);
   }
 });
+
+test('both arms rest alike through the walk, mirrored and half a stride apart', () => {
+  for (const [width, height] of [[356, 224], [240, 256]]) {
+    const { shown, joints } = skeleton(), actor = townActor(shown), plan = planArrival(width / height, SOLES), { step } = plan, sides = [[], []];
+    actor.arrive(width / height);
+    for (let time = 0; time <= plan.end - step; time += 1 / 120) {
+      const inChest = joints.chest.matrixWorld.clone().invert(), place = (bone, point = new THREE.Vector3()) => point.clone().applyMatrix4(bone.matrixWorld).applyMatrix4(inChest);
+      for (const [i, side] of ['L', 'R'].entries()) {
+        // The right arm is half a stride behind the left one.
+        const from = plan.end - (i ? 3 : 4) * step;
+        if (time < from || time >= from + 2 * step) continue;
+        const shoulder = place(joints[`upperArm${side}`]), elbow = place(joints[`forearm${side}`]), hand = place(joints[`hand${side}`], GLOVES[i]), mirror = i ? -1 : 1;
+        sides[i].push({
+          out: Math.atan2(mirror * (hand.x - shoulder.x), shoulder.y - hand.y) / RADIANS, // 0 hangs straight down
+          shoulder: shoulder.y,
+          hand: hand.y,
+          length: shoulder.distanceTo(elbow) + elbow.distanceTo(hand),
+          upper: shoulder.distanceTo(elbow),
+        });
+      }
+      actor.play(1 / 120);
+    }
+    const [left, right] = sides.map(frames => Object.fromEntries(Object.keys(frames[0]).map(key => [key, frames.reduce((sum, frame) => sum + frame[key], 0) / frames.length])));
+    const found = `${width} px wide: ${JSON.stringify({ left, right })}`;
+    for (const [key, most] of Object.entries({ out: 4, shoulder: 0.05, hand: 0.05, length: 0.05, upper: 0.02 })) assert.ok(Math.abs(left[key] - right[key]) <= most, `${key}, ${found}`);
+  }
+});
+
+test('the raised arm ends as it was sculpted', () => {
+  const { shown, joints } = skeleton(), actor = townActor(shown), names = ['shoulderL', 'upperArmL', 'forearmL', 'handL'];
+  const places = () => names.map(name => new THREE.Vector3().setFromMatrixPosition(joints[name].matrixWorld).applyMatrix4(joints.chest.matrixWorld.clone().invert()));
+  actor.rest();
+  const sculpted = places();
+  actor.arrive(1.59);
+  for (let i = 0; i < 60 * 6; i += 1) actor.play(1 / 60);
+  // It still sways as it waves, but the shoulder is back and both lengths are the model's own.
+  const now = places();
+  assert.ok(now[0].distanceTo(sculpted[0]) < 1e-6 && now[1].distanceTo(sculpted[1]) < 0.02);
+  [2, 3].forEach(i => assert.ok(Math.abs(now[i].distanceTo(now[i - 1]) - sculpted[i].distanceTo(sculpted[i - 1])) < 1e-6));
+});

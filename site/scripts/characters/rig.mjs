@@ -1,9 +1,10 @@
 // Gives a sculpted character joints: node scripts/characters/rig.mjs input.glb output.glb [config.json]
 // The shape at rest, the texture and the colours stay as they are. The config lists the joints (in the model's own
-// units), how far along the surface each limb reaches, and places where the sculpture is stuck together.
+// units), how far along the surface each limb reaches, places where the sculpture is stuck together, and limbs to take
+// out of their sockets so that they can be moved.
 import fs from 'node:fs';
 import { readAccessor, readGlb, writeGlb } from './glb.mjs';
-import { separate, skinWeights, strongest, tuck, weld } from './skin.mjs';
+import { detach, separate, skinWeights, strongest, tuck, weld } from './skin.mjs';
 
 const pack = (rows, bytes, write) => {
   const width = rows[0].length, data = Buffer.alloc(rows.length * width * bytes);
@@ -20,6 +21,7 @@ export function rig(file, config) {
   for (const [key, name] of [['positions', 'POSITION'], ['normals', 'NORMAL'], ['uvs', 'TEXCOORD_0']]) mesh[key] = readAccessor(model, primitive.attributes[name]);
   if (config.cuts?.length > 1) throw new Error('Only one cut is supported');
   if (config.cuts?.length) mesh = separate(mesh, config.cuts[0]);
+  for (const socket of config.sockets ?? []) mesh = detach(mesh, socket);
 
   const ids = mesh.ids ?? weld(mesh.positions), points = [];
   ids.forEach((id, i) => { points[id] = mesh.positions[i]; });

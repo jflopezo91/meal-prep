@@ -49,8 +49,9 @@ const STEPS = Object.fromEntries(Object.entries({
 }).map(([name, values]) => [name, looped(values.map((value, i) => [Math.floor(i / 5) + PHASES[i % 5], value]))]));
 // The arms over one stride, against the legs: the right one is forward when the left foot lands, and the other way round.
 // Each elbow folds just after its arm gets to the front and opens behind; the hands tilt later still. Forward is -x for
-// the right arm and forearm; for the left it is -x and -y at the shoulder, but +x at the forearm, as that arm hangs from
-// a raised rest pose. The two are tuned to look alike in the picture, so their angles differ.
+// both upper arms and the right forearm, but +x at the left forearm, as that arm hangs from a raised rest pose. The left
+// angles were solved so that, with its shoulder down (leftDown), it mirrors the right arm half a stride away; its swing
+// is then a little larger, so that it reads as clearly in the turned body. So the two rows differ.
 const ARM_PHASES = [0, 0.2, 0.5, 0.8, 1, 1.2, 1.5, 1.8];
 const ARMS = Object.fromEntries(Object.entries({
   rightArmX: [-13, -15, -4, 11, 17, 18, 4, -9],
@@ -59,13 +60,16 @@ const ARMS = Object.fromEntries(Object.entries({
   rightForearmZ: [-4, -2, -6, -9, -8, -5, -6, -8],
   rightHandX: [6, -4, -10, -8, -6, 4, 10, 10],
   rightHandZ: [2, -2, 0, 3, 3, -1, -3, 0],
-  leftArmX: [10, 11, 1, -14, -20, -20, -6, 8], // further forward than back, or the glove hides behind the body
-  leftArmY: [1, 2, -1, -10, -14, -14, -6, 0],
-  leftArmZ: [-100, -103, -100, -96, -95, -98, -101, -99],
-  leftForearmX: [2, 0, 4, 16, 28, 36, 30, 12],
-  leftForearmZ: [-28, -32, -29, -25, -24, -28, -30, -28],
-  leftHandX: [6, -4, -10, -8, -6, 4, 10, 10],
-  leftHandZ: [-10, -13, -10, -7, -7, -11, -13, -10],
+  leftArmX: [30, 30, 9, -12, -22, -22, -9, 2], // further forward than back, or the glove hides behind the body
+  leftArmY: [-4, -3, 0, 5, 13, 11, 11, 18],
+  leftArmZ: [-121, -123, -125, -125, -129, -131, -126, -119],
+  leftForearmX: [3, 7, 8, 16, 18, 36, 23, 11],
+  leftForearmZ: [-26, -26, -26, -26, -37, -35, -37, -32],
+  leftHandX: [6, -7, -12, -12, -7, 0, 8, 9],
+  leftHandZ: [-18, -17, -15, -18, -18, -17, -18, -18],
+  leftForearmY: [-22, -13, -14, -13, -18, -16, -23, -12],
+  leftHandY: [6, -1, 2, 2, 7, -7, 2, 13],
+  leftDown: [1, 1, 1, 1, 1, 1, 1, 1],
 }).map(([name, values]) => [name, looped(values.map((value, i) => [ARM_PHASES[i], value]))]));
 const VARIETY = [1, 0.96, 1.04, 0.98];
 const PLANTED = 0.6; // of a step; then both feet are in the air for a moment
@@ -90,13 +94,16 @@ const STOP = table([0, CATCH, TIP, 0.38, RIGHT_DOWN, LEFT_DOWN, WAVE_AT, SETTLED
 // Both arms paddle to keep him up. The left one scoops forward and turns the scoop into the wave; its elbow comes up in
 // front, so the hand stays in a narrow picture. This and FLUNG start where the walk's arms are at a left contact.
 const RAISED = table([0, CATCH, 0.2, 0.27, 0.37, 0.49, 0.63, 0.73, SETTLED], {
-  leftArmX: [10, 2, -10, -4, 0, 0, 0, 0, 0],
-  leftArmY: [1, 2, -4, 16, 28, 9, 0, 0, 0],
-  leftArmZ: [-100, -108, -112, -114, -112, -72, -15, -5, 0],
-  leftForearmX: [2, 8, 24, 10, 0, 0, 0, 0, 0],
-  leftForearmZ: [-28, -36, -36, -28, 34, 55, 4, -7, 0],
+  leftArmX: [30, 8, -10, -4, 0, 0, 0, 0, 0],
+  leftArmY: [-4, 0, -4, 16, 28, 9, 0, 0, 0],
+  leftArmZ: [-121, -118, -117, -116, -112, -72, -15, -5, 0],
+  leftForearmX: [3, 10, 24, 10, 0, 0, 0, 0, 0],
+  leftForearmZ: [-26, -34, -36, -28, 34, 55, 4, -7, 0],
   leftHandX: [6, -10, 4, 8, 0, 0, 0, 0, 0],
-  leftHandZ: [-10, -12, -6, -10, 8, 10, 2, -3, 0],
+  leftHandZ: [-18, -14, -8, -10, 8, 10, 2, -3, 0],
+  leftForearmY: [-22, -18, -12, -6, 0, 0, 0, 0, 0],
+  leftHandY: [6, 0, 0, 0, 0, 0, 0, 0, 0],
+  leftDown: [1, 1, 1, 1, 0.88, 0.42, 0.06, 0, 0],
 });
 
 // The hanging arm is flung out for balance, drops when the right foot is down, and swings out.
@@ -185,7 +192,7 @@ export function footAt(plan, foot, time) {
   return { x, z, up, yaw: mix(startYaw, to.yaw, go), pitch: tiptoe(u), planted: false };
 }
 
-const EMPTY = { x: 0, z: 0, up: 0, heading: 0, hipsUp: 0, hipsSide: 0, hipsX: 0, hipsY: 0, hipsZ: 0, spineY: 0, spineZ: 0, chestX: 0, chestY: 0, chestZ: 0, breath: 0, squash: 0, rightArmX: 0, rightArmZ: 0, rightForearmX: 0, rightForearmZ: 0, rightHandX: 0, rightHandY: 0, rightHandZ: 0, leftArmX: 0, leftArmY: 0, leftArmZ: 0, leftForearmX: 0, leftForearmZ: 0, leftHandX: 0, leftHandZ: 0 };
+const EMPTY = { x: 0, z: 0, up: 0, heading: 0, hipsUp: 0, hipsSide: 0, hipsX: 0, hipsY: 0, hipsZ: 0, spineY: 0, spineZ: 0, chestX: 0, chestY: 0, chestZ: 0, breath: 0, squash: 0, rightArmX: 0, rightArmZ: 0, rightForearmX: 0, rightForearmZ: 0, rightHandX: 0, rightHandY: 0, rightHandZ: 0, leftArmX: 0, leftArmY: 0, leftArmZ: 0, leftForearmX: 0, leftForearmY: 0, leftForearmZ: 0, leftHandX: 0, leftHandY: 0, leftHandZ: 0, leftDown: 0 };
 const add = (pose, more, share = 1) => { for (const name in more) if (name in EMPTY) pose[name] += more[name] * share; };
 const read = (lines, time) => Object.fromEntries(Object.entries(lines).map(([name, line]) => [name, line(time)]));
 
@@ -210,7 +217,7 @@ export function arrivalPose(plan, time, soles, waves = true) {
     // The arms swing fully until just before the last contact. They start a little smaller, except sideways (z), which
     // is also what keeps the left arm down.
     const arms = read(ARMS, at(0)), swing = mix(0.85, 1, ease(0, 0.75, time)), stopping = ease(end - 0.25 * step, end, time);
-    for (const name in arms) if (!name.endsWith('Z')) arms[name] *= swing;
+    for (const name in arms) if (!name.endsWith('Z') && name !== 'leftDown') arms[name] *= swing;
     add(pose, arms, 1 - stopping);
     add(pose, { ...read(FLUNG, 0), ...read(RAISED, 0) }, stopping);
     // First he looks where he is going. Then he sees the viewer: a small start, and the chest turns well before the hips do.
@@ -333,6 +340,10 @@ export function makeIdle(seed = 7) {
 const JOINTS = ['root', 'hips', 'spine', 'chest', 'shoulderL', 'upperArmL', 'forearmL', 'handL', 'upperArmR', 'forearmR', 'handR', 'legL', 'footL', 'legR', 'footR'];
 const HANG = { forearm: { x: -13, z: 5 }, hand: { x: -6, z: 5 } }; // the sculpture holds this arm stiffly; at ease the elbow bends a little
 const SHORTEST = 0.62, LONGEST = 1.12;
+// The left arm was sculpted raised: its shoulder sits higher than the right one and its upper arm is shorter. Hanging
+// (`leftDown` 1) the shoulder comes down by DROP, in the model's units, and the upper arm grows by LONGER of its length.
+// Raised (0) it is as sculpted. The model is cut at that shoulder (rig.mjs), so no skin is dragged along.
+const DROP = [-0.12, -0.12, -0.02], LONGER = 0.6;
 
 function jointed(shown) {
   const bones = {};
@@ -342,6 +353,10 @@ function jointed(shown) {
   const scale = shown.scale.x, rest = {}, local = {};
   for (const name of JOINTS) { rest[name] = new THREE.Vector3().setFromMatrixPosition(bones[name].matrixWorld); local[name] = bones[name].position.clone(); }
   const tuck = bones.tuckR, tuckRest = tuck?.position.x;
+  // The upper arm is stretched along its own line only, and the forearm is spared, so the glove keeps its shape.
+  const along = local.forearmL.clone().normalize(), longer = new THREE.Matrix4(), shorter = new THREE.Matrix4(), unit = new THREE.Vector3(1, 1, 1), spot = new THREE.Vector3();
+  const stretched = (target, k) => { const { x, y, z } = along, q = k - 1; return target.set(1 + q * x * x, q * x * y, q * x * z, 0, q * x * y, 1 + q * y * y, q * y * z, 0, q * x * z, q * y * z, 1 + q * z * z, 0, 0, 0, 0, 1); };
+  bones.upperArmL.matrixAutoUpdate = bones.forearmL.matrixAutoUpdate = false;
   const legs = [['legL', 'footL'], ['legR', 'footR']].map(([leg, foot]) => {
     for (const name of [leg, foot]) bones[name].matrixAutoUpdate = false; // placed in the world, below
     return { leg: bones[leg], foot: bones[foot], hip: local[leg], down: rest[foot].clone().sub(rest[leg]), ankle: rest[foot] };
@@ -362,8 +377,13 @@ function jointed(shown) {
       turn('chest', pose.chestX, pose.chestY, pose.chestZ);
       turn('shoulderL', pose.leftArmX, pose.leftArmY, pose.leftArmZ / 2); // two joints share the way down, so the shoulder does not pinch
       turn('upperArmL', 0, 0, pose.leftArmZ / 2);
-      turn('forearmL', pose.leftForearmX, 0, pose.leftForearmZ); // x bends this elbow; y would only twist it
-      turn('handL', pose.leftHandX, 0, pose.leftHandZ);
+      turn('forearmL', pose.leftForearmX, pose.leftForearmY, pose.leftForearmZ); // x bends this elbow; y twists it
+      turn('handL', pose.leftHandX, pose.leftHandY, pose.leftHandZ);
+      const down = clamp(pose.leftDown, 0, 1), length = 1 + LONGER * down;
+      bones.shoulderL.position.copy(local.shoulderL).add(spot.fromArray(DROP).multiplyScalar(down));
+      bones.upperArmL.matrix.compose(local.upperArmL, bones.upperArmL.quaternion, unit).multiply(stretched(longer, length));
+      bones.forearmL.matrix.compose(spot.copy(local.forearmL).multiplyScalar(length), bones.forearmL.quaternion, unit).premultiply(stretched(shorter, 1 / length));
+      bones.upperArmL.matrixWorldNeedsUpdate = bones.forearmL.matrixWorldNeedsUpdate = true;
       turn('upperArmR', pose.rightArmX, 0, pose.rightArmZ);
       turn('forearmR', HANG.forearm.x + pose.rightForearmX, 0, HANG.forearm.z + pose.rightForearmZ);
       turn('handR', HANG.hand.x + pose.rightHandX, pose.rightHandY, HANG.hand.z + pose.rightHandZ);
