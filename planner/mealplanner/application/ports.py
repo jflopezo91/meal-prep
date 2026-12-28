@@ -9,6 +9,7 @@ from datetime import date, datetime
 from typing import TYPE_CHECKING, Protocol
 
 from ..domain.auth import SessionRecord, User
+from ..domain.chore import ChoreCompletion
 from ..domain.planner_inputs import PlannerInputs
 from ..domain.shopping_trip import ShoppingTrip
 from ..domain.snapshot import JsonObject
@@ -215,3 +216,14 @@ class SessionRepository(Protocol):
 
     def delete_expired(self, now: datetime, idle_before: datetime) -> None:
         """Drop sessions past their absolute expiry or last seen before ``idle_before``."""
+
+
+class ChoreRepository(Protocol):
+    """Chores marked as done, one record for each chore and day."""
+
+    def get(self, chore: str, day: date) -> ChoreCompletion | None: ...
+
+    def add(self, completion: ChoreCompletion) -> None:
+        """Record it; an existing record for that chore and day stays as it is."""
+
+    def delete(self, chore: str, day: date) -> None: ...

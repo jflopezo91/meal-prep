@@ -1,0 +1,12 @@
+{
+  "error": {
+    "code": "invalid_request",
+    "message": "The date is invalid.",
+    "details": [
+      {
+        "field": "date",
+        "message": "Must be a real date as YYYY-MM-DD."
+      }
+    ]
+  }
+}

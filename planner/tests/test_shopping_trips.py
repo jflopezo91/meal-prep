@@ -924,8 +924,8 @@ def test_migration_7_converts_open_and_done_lists(tmp_path) -> None:
     from mealplanner.adapters.sqlite import migrations
 
     conn = build_v6_database(tmp_path / "v6.db")
-    assert migrations.migrate(conn) == [7]
-    assert migrations.current_version(conn) == 7
+    assert migrations.migrate(conn) == [7, 8]
+    assert migrations.current_version(conn) == 8
     rows = [
         tuple(r)
         for r in conn.execute(
@@ -967,7 +967,7 @@ def test_migration_7_is_atomic_and_leaves_version_6_data_on_failure(tmp_path) ->
     conn = build_v6_database(tmp_path / "v6.db")
     # a done list whose week has no frozen revision falls back to the plan's current revision
     conn.execute("UPDATE shopping_trip_weeks SET covered_revision = NULL, covered_snapshot_id = NULL WHERE plan_id = 'plan_b'")
-    assert migrations.migrate(conn) == [7]
+    assert migrations.migrate(conn) == [7, 8]
     row = conn.execute("SELECT state, revision, snapshot_id FROM shopping_trip_weeks WHERE plan_id = 'plan_b'").fetchone()
     assert tuple(row) == ("bought", 1, "sha256:plan_b1")
     conn.close()

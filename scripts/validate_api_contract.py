@@ -56,6 +56,7 @@ EXPECTED_PATHS = {
     "/api/v1/shopping-trips/{trip_id}/done": {"post"},
     "/api/v1/shopping-trips/{trip_id}/reopen": {"post"},
     "/api/v1/coverage": {"get"},
+    "/api/v1/chores/{chore}/{date}": {"get", "put", "delete"},
     "/api/v1/publishing": {"get"},
     "/api/v1/publishing/preview": {"get"},
     "/api/v1/publishing/jobs": {"post"},

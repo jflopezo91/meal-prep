@@ -24,7 +24,7 @@ def register_health_route(app: Any) -> None:
         return response
 
 
-def register_static_routes(app: Any, static_dir: Path | str) -> None:
+def register_static_routes(app: Any, static_dir: Path | str, characters_dir: Path | str | None = None) -> None:
     """Serve the API-mode build at FRONTEND_BASE_PATH with an index.html fallback."""
     from flask import abort, redirect, send_file
     from werkzeug.security import safe_join
@@ -45,6 +45,16 @@ def register_static_routes(app: Any, static_dir: Path | str) -> None:
     @app.get(f"{FRONTEND_BASE_PATH}/")
     def spa_index():
         return index()
+
+    @app.get(f"{FRONTEND_BASE_PATH}/characters/<name>.glb")
+    def character(name: str):
+        # The household's own files: absent on a new install, where the page shows its stand-ins.
+        candidate = safe_join(str(Path(characters_dir).resolve()), f"{name}.glb") if characters_dir else None
+        if candidate is None or not Path(candidate).is_file():
+            abort(404)
+        response = send_file(candidate, mimetype="model/gltf-binary", max_age=0)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
     @app.get(f"{FRONTEND_BASE_PATH}/<path:asset_path>")
     def spa_file(asset_path: str):

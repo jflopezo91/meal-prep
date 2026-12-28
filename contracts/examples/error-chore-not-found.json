@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "chore_not_found",
+    "message": "No such chore.",
+    "details": []
+  }
+}

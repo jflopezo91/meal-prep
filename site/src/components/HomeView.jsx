@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
-import { ChoreCard } from './ChoreCard';
 import { MealCard } from './MealCard';
 import { RecipeModal } from './RecipeModal';
 import { WeekendCard } from './WeekendCard';
@@ -8,6 +7,10 @@ import { createReader } from '../readers/index.js';
 import { formatDay, todayIn } from '../dates.js';
 import { loadToday, weekendDay } from '../dayModel.js';
 import { MEAL_PREP, ROUTE_HASH } from '../routes.js';
+
+// Chores are private to the household: the public (static) build contains none of this code.
+const ChoreCard = import.meta.env.VITE_READER_MODE === 'static' ? null : lazy(() => import('./ChoreCard.jsx').then(module => ({ default: module.ChoreCard })));
+const loadCharacterCode = import.meta.env.VITE_READER_MODE === 'static' ? null : () => import('./characterScene.js');
 
 function TodayMeals({ day, error, onRetry, onSelect }) {
   const panel = 'rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center text-slate-600 dark:text-slate-300';
@@ -50,7 +53,7 @@ export function HomeView({ theme, onToggleTheme }) {
   }, []);
 
   // The 3D code is the largest download of the page: fetch it alongside today's meals.
-  useEffect(() => { import('./characterScene.js').catch(() => {}); }, []);
+  useEffect(() => { loadCharacterCode?.().catch(() => {}); }, []);
 
   // Reload when the page comes back into view: a phone or tablet may have kept it open since yesterday.
   useEffect(() => {
@@ -73,7 +76,7 @@ export function HomeView({ theme, onToggleTheme }) {
         </button>
       </div>
       <TodayMeals day={day} error={error} onRetry={() => { setError(null); void load(); }} onSelect={setSelected} />
-      {day && <ChoreCard key={day.date} today={day.date} />}
+      {day && ChoreCard && <Suspense fallback={null}><ChoreCard key={day.date} today={day.date} /></Suspense>}
       {selected && <RecipeModal slot={selected} onClose={() => setSelected(null)} />}
     </main>
   );

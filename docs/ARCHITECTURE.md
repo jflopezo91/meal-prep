@@ -36,6 +36,7 @@ flowchart LR
 | **Swap** | Replace one meal (or a linked pair) by hand; rules only warn. | `domain/swap.py` |
 | **Shopping list** | A set of weeks; each week has a Long-lasting and a Fresh cell that is *To buy* or *Bought*. Bought cells freeze what was bought; the list is done when everything is bought. | `domain/shopping_trip.py` · `application/shopping_trips.py` |
 | **Shelf life** | Each ingredient is long-lasting or fresh; read live from the inputs, never stored in plans. | `domain/catalog.py` |
+| **Chore** | Taking tomorrow's frozen food out: turns alternate over the days before a cooking day (Sunday to Thursday); "done" is shared by the household. | `site/src/choreModel.js` · `application/chores.py` |
 | **Publish** | Copy chosen months and lists to the public repo as one commit, tagged with the code version that renders them. | `application/publication.py`, `publishing.py` |
 | **Login** | Household users, server-side sessions; one guard checks every change. | `domain/auth.py` · `application/auth.py` · `entrypoints/http/auth_routes.py` |
 
@@ -73,7 +74,7 @@ Readers (`site/src/readers/`) give both modes the same data shapes, so views do 
 2. **Images by digest:** the NAS runs exactly the image GitHub built and attested for a release.
 3. **Server decides:** the session check on the server is the boundary, not hidden buttons.
 4. **Outbound only:** the NAS pushes to GitHub; nothing calls in. No port forwarding.
-5. **State outside the image:** SQLite in `/data`, backed up weekly and before every release.
+5. **State outside the image:** SQLite in `/data`, backed up weekly and before every release. The 3D character files (`/data/characters/*.glb`) are private too: copied there by hand, never in Git, the image or the public site.
 
 ## Where do I put new code?
 

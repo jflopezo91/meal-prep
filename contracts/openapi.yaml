@@ -25,6 +25,8 @@ tags:
     description: Swap the recipe variant of a dated slot and list the variants a slot can take.
   - name: Shopping trips
     description: Shopping trips (shopping lists in the UI) and week coverage.
+  - name: Chores
+    description: Household chores and whether they are done for a day.
   - name: Publishing
     description: Publish selected months to the public repository.
   - name: Session
@@ -1427,6 +1429,91 @@ paths:
           $ref: '#/components/responses/InvalidRequest'
         '503':
           $ref: '#/components/responses/SourceFailure'
+  /api/v1/chores/{chore}/{date}:
+    parameters:
+      - $ref: '#/components/parameters/ChoreName'
+      - $ref: '#/components/parameters/ChoreDate'
+    get:
+      tags: [Chores]
+      operationId: getChore
+      summary: Read whether a chore is done
+      description: Whether the chore is marked as done for that day.
+      responses:
+        '200':
+          description: The chore on that day.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chore'
+        '400':
+          $ref: '#/components/responses/ChoreInvalidRequest'
+        '404':
+          $ref: '#/components/responses/ChoreNotFound'
+        '503':
+          $ref: '#/components/responses/SourceFailure'
+    put:
+      tags: [Chores]
+      operationId: markChoreDone
+      summary: Mark a chore as done
+      description: Idempotent. The first person to mark it stays on record.
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: The chore on that day.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chore'
+        '400':
+          $ref: '#/components/responses/ChoreInvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/WriteForbidden'
+        '404':
+          $ref: '#/components/responses/ChoreNotFound'
+        '503':
+          $ref: '#/components/responses/SourceFailure'
+    delete:
+      tags: [Chores]
+      operationId: markChoreNotDone
+      summary: Mark a chore as not done
+      description: Idempotent.
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: The chore on that day.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chore'
+        '400':
+          $ref: '#/components/responses/ChoreInvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/WriteForbidden'
+        '404':
+          $ref: '#/components/responses/ChoreNotFound'
+        '503':
+          $ref: '#/components/responses/SourceFailure'
   /api/v1/publishing:
     get:
       tags: [Publishing]
@@ -1754,6 +1841,21 @@ components:
       name: mp_session
       description: Session cookie set by POST /api/v1/session.
   parameters:
+    ChoreName:
+      name: chore
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [freezer]
+    ChoreDate:
+      name: date
+      in: path
+      required: true
+      description: The day the chore is done, in the household's time zone.
+      schema:
+        type: string
+        format: date
     Month:
       name: month
       in: path
@@ -1855,6 +1957,34 @@ components:
         pattern: '^[\x21-\x7e]+$'
       example: 3f0c8e52-6c1a-4d0e-9a53-0d6a2d9d7c11
   responses:
+    ChoreInvalidRequest:
+      description: The date is not a real YYYY-MM-DD date.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            invalid_request:
+              externalValue: examples/error-chore-invalid-date.json
+    ChoreNotFound:
+      description: No such chore.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            chore_not_found:
+              externalValue: examples/error-chore-not-found.json
     WriteInvalidRequest:
       description: |-
         Malformed request: bad JSON, unknown or invalid field or identifier, missing
@@ -2123,6 +2253,25 @@ components:
             notFound:
               externalValue: examples/error-not-found.json
   schemas:
+    Chore:
+      type: object
+      additionalProperties: false
+      required: [chore, date, done, done_by, done_at]
+      properties:
+        chore:
+          type: string
+          enum: [freezer]
+        date:
+          type: string
+          format: date
+        done:
+          type: boolean
+        done_by:
+          type: [string, 'null']
+          description: Username of whoever marked it.
+        done_at:
+          type: [string, 'null']
+          format: date-time
     PlanList:
       type: object
       additionalProperties: false
@@ -3212,7 +3361,7 @@ components:
           properties:
             code:
               type: string
-              enum: [invalid_request, invalid_week, unauthenticated, invalid_credentials, too_many_attempts, cross_origin_rejected, read_only, plan_not_found, snapshot_changed, source_unavailable, source_invalid, stale_revision, proposal_not_found, proposal_expired, input_basis_changed, retry_id_reused, nothing_to_undo, linked_pair_split, week_not_editable, duplicate_week, generation_failed, rule_violation, generation_busy, slot_not_found, variant_not_found, slot_not_editable, carb_required, carb_not_allowed, trip_not_found, stale_version, week_already_on_trip, invalid_transition, week_not_on_trip, last_week, invalid_months, publish_in_progress, publishing_disabled, publish_failed, not_found]
+              enum: [invalid_request, invalid_week, unauthenticated, invalid_credentials, too_many_attempts, cross_origin_rejected, read_only, plan_not_found, snapshot_changed, source_unavailable, source_invalid, stale_revision, proposal_not_found, proposal_expired, input_basis_changed, retry_id_reused, nothing_to_undo, linked_pair_split, week_not_editable, duplicate_week, generation_failed, rule_violation, generation_busy, slot_not_found, variant_not_found, slot_not_editable, carb_required, carb_not_allowed, trip_not_found, chore_not_found, stale_version, week_already_on_trip, invalid_transition, week_not_on_trip, last_week, invalid_months, publish_in_progress, publishing_disabled, publish_failed, not_found]
             message:
               type: string
             details:

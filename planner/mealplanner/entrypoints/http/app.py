@@ -20,6 +20,7 @@ from ...application.plan_reads import PlanReadService
 from ...application.ports import PlanGenerator, PlanReadRepository
 from ...domain.snapshot import SourceInvalidError
 from .auth_routes import register_auth
+from .chore_routes import register_chore_routes
 from .ops_routes import register_health_route, register_static_routes
 from .publish_routes import register_publish_routes
 from .read_routes import register_read_routes
@@ -128,6 +129,14 @@ def _build_trip_service(
         clock or (lambda: datetime.now(tz)),
         SqlitePlannerInputReader(db_path).shelf_lives,
     )
+
+
+def _build_chore_service(db_path: Path | str, timezone: str | None, clock: Callable[[], datetime] | None) -> Any:
+    from ...adapters.sqlite.chores import SqliteChoreRepository
+    from ...application.chores import ChoreService
+
+    tz = ZoneInfo(timezone or os.environ.get("MEALPLANNER_TIMEZONE", "America/Bogota"))
+    return ChoreService(SqliteChoreRepository(db_path), clock or (lambda: datetime.now(tz)))
 
 
 def _env_number_or_zero(name: str) -> int:
@@ -256,6 +265,7 @@ def create_app(
     max_concurrent_generations: int | None = None,
     proposal_ttl: timedelta | None = None,
     static_dir: Path | str | None = None,
+    characters_dir: Path | str | None = None,
     publishing_service: Any = None,
     auth_service: Any = None,
     trusted_proxies: int | None = None,
@@ -270,6 +280,7 @@ def create_app(
     (MEALPLANNER_TIMEZONE).
 
     static_dir (or MEALPLANNER_STATIC_DIR) also serves the built frontend from the same origin.
+    characters_dir (or MEALPLANNER_CHARACTERS_DIR) holds the household's own 3D models, kept out of the repository and image.
 
     Household login (phase 6c): GET requests are open, every state-changing request and all of
     /api/v1/publishing need the mp_session cookie. Users live in SQLite (db_cli user ...);
@@ -297,6 +308,7 @@ def create_app(
     app.config["PLAN_WORKFLOW_SERVICE"] = None
     app.config["PLAN_WRITE_FAILURE"] = False
     app.config["SHOPPING_TRIP_SERVICE"] = None
+    app.config["CHORE_SERVICE"] = None
     app.config["PUBLISHING_SERVICE"] = publishing_service
     app.config["PUBLIC_SITE_URL"] = os.environ.get("MEALPLANNER_PUBLIC_SITE_URL") or DEFAULT_PUBLIC_SITE_URL
     sqlite_path = db_path or os.environ.get("MEALPLANNER_DB")
@@ -320,6 +332,7 @@ def create_app(
                 dinner_enabled,
             )
             app.config["SHOPPING_TRIP_SERVICE"] = _build_trip_service(sqlite_path, timezone, clock)
+            app.config["CHORE_SERVICE"] = _build_chore_service(sqlite_path, timezone, clock)
             if publishing_service is None:
                 app.config["PUBLISHING_SERVICE"] = _build_publishing_service(
                     sqlite_path, timezone, clock, app.config["SHOPPING_TRIP_SERVICE"]
@@ -368,11 +381,12 @@ def create_app(
 
     register_read_routes(app, _error)
     register_trip_routes(app, _error)
+    register_chore_routes(app, _error)
     register_publish_routes(app, _error)
     register_health_route(app)
     static_root = static_dir or os.environ.get("MEALPLANNER_STATIC_DIR")
     if static_root:
-        register_static_routes(app, static_root)
+        register_static_routes(app, static_root, characters_dir or os.environ.get("MEALPLANNER_CHARACTERS_DIR"))
 
     return app
 

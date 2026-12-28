@@ -23,7 +23,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     HOME=/tmp \
     PYTHONPATH=/app/planner \
     MEALPLANNER_DB=/data/mealplanner.db \
-    MEALPLANNER_STATIC_DIR=/app/static
+    MEALPLANNER_STATIC_DIR=/app/static \
+    MEALPLANNER_CHARACTERS_DIR=/data/characters
 
 # git + ssh: the publication push (phase 6b). GitHub's host keys are pinned, never fetched at run time.
 RUN apt-get update \

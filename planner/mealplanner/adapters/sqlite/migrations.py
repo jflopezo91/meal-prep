@@ -304,6 +304,19 @@ MIGRATIONS: tuple[tuple[int, str, tuple[Step, ...]], ...] = (
             "ALTER TABLE shopping_trip_weeks_v7 RENAME TO shopping_trip_weeks",
         ),
     ),
+    (
+        8,
+        "chores marked as done",
+        (
+            """CREATE TABLE chore_completions (
+                 chore TEXT NOT NULL,
+                 date TEXT NOT NULL,
+                 done_by TEXT NOT NULL,
+                 done_at TEXT NOT NULL,
+                 PRIMARY KEY (chore, date)
+               )""",
+        ),
+    ),
 )
 LATEST_VERSION = MIGRATIONS[-1][0]
 

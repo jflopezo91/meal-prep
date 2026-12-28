@@ -85,3 +85,16 @@ def test_reads_are_open_from_any_peer_and_changes_need_a_session() -> None:
     url = "/api/v1/plans/plan_2026_10_19"
     assert client.get(url, environ_base=REMOTE).status_code == 200
     assert client.post("/api/v1/plans", json={}, environ_base=REMOTE).status_code == 401
+
+
+def test_characters_come_from_the_private_folder(dist: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    models = tmp_path_factory.mktemp("characters")
+    (models / "someone.glb").write_bytes(b"glTF")
+    (models.parent / "secret.glb").write_bytes(b"no")
+    client = make_client(static_dir=dist, characters_dir=models)
+    found = client.get("/meal-prep/characters/someone.glb")
+    assert found.data == b"glTF" and found.mimetype == "model/gltf-binary"
+    assert found.headers["Cache-Control"] == "no-cache"
+    assert client.get("/meal-prep/characters/other.glb").status_code == 404
+    assert client.get("/meal-prep/characters/..%2Fsecret.glb").status_code == 404
+    assert make_client(static_dir=dist).get("/meal-prep/characters/someone.glb").status_code == 404
