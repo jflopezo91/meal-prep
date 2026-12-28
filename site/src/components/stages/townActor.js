@@ -32,23 +32,42 @@ const table = (times, rows) => Object.fromEntries(Object.entries(rows).map(([nam
 // ---- The walk: one step, from the left foot's contact to the right foot's. The next step is its mirror image.
 const PHASES = [0, 0.15, 0.35, 0.6, 0.8];
 const both = values => [...values, ...values], mirrored = values => [...values, ...values.map(value => -value)];
+// Repeats [steps since a left contact, value] keys every two steps.
+const looped = keys => {
+  const line = curve([-2, 0, 2].flatMap(start => keys.map(([at, value]) => [start + at, value])));
+  return steps => line(((steps % 2) + 2) % 2);
+};
 const STEPS = Object.fromEntries(Object.entries({
-  hipsUp: both([-0.02, -0.07, -0.01, 0.045, 0.07]), // a bounce on every step
-  squash: both([0.025, 0.06, 0.01, -0.03, -0.02]),
-  hipsX: both([4, 9, 6, 1, 1]),
-  hipsY: mirrored([-8, -6, 0, 6, 8]),
-  hipsZ: mirrored([-8, -13, -12, -6, 1]), // the waddle: over the foot that stands
-  hipsSide: mirrored([0.025, 0.05, 0.045, 0.02, -0.005]),
-  chestX: both([-2, 3, 1, -2, -3]),
+  hipsUp: both([-0.01, -0.035, -0.005, 0.02, 0.025]), // a light bounce on every step
+  squash: both([0.01, 0.025, 0.005, -0.012, -0.008]),
+  hipsX: both([5, 7, 6, 4, 4]),
+  hipsY: mirrored([-6, -4, 0, 4, 6]),
+  hipsZ: mirrored([-1, -2, -2, -1, 0.5]), // stays upright: only a hint of leaning over the standing foot
+  hipsSide: mirrored([0.006, 0.014, 0.012, 0.005, -0.002]),
+  chestX: both([-1, 1, 0.5, -0.5, -1]),
   chestY: mirrored([4, 3, 0, -3, -4]),
-  rightArmX: mirrored([-25, -21, -4, 17, 25]), // forward with the left foot
-  leftArmY: mirrored([9, 8, 2, -5, -8]),
-  flop: both([1, 0.4, -0.7, -1, 0.2]), // loose arms, thrown up and down by the bounce
-}).map(([name, values]) => {
-  const line = curve([-2, 0, 2].flatMap(start => values.map((value, i) => [start + Math.floor(i / 5) + PHASES[i % 5], value])));
-  return [name, steps => line(((steps % 2) + 2) % 2)]; // steps since a left contact
-}));
-const VARIETY = [1, 0.9, 1.1, 0.95];
+}).map(([name, values]) => [name, looped(values.map((value, i) => [Math.floor(i / 5) + PHASES[i % 5], value]))]));
+// The arms over one stride, against the legs: the right one is forward when the left foot lands, and the other way round.
+// Each elbow folds just after its arm gets to the front and opens behind; the hands tilt later still. Forward is -x for
+// the right arm and forearm; for the left it is -x and -y at the shoulder, but +x at the forearm, as that arm hangs from
+// a raised rest pose. The two are tuned to look alike in the picture, so their angles differ.
+const ARM_PHASES = [0, 0.2, 0.5, 0.8, 1, 1.2, 1.5, 1.8];
+const ARMS = Object.fromEntries(Object.entries({
+  rightArmX: [-13, -15, -4, 11, 17, 18, 4, -9],
+  rightArmZ: [-12, -10, -13, -17, -18, -16, -13, -14],
+  rightForearmX: [-15, -24, -21, -8, 0, 3, 0, -7],
+  rightForearmZ: [-4, -2, -6, -9, -8, -5, -6, -8],
+  rightHandX: [6, -4, -10, -8, -6, 4, 10, 10],
+  rightHandZ: [2, -2, 0, 3, 3, -1, -3, 0],
+  leftArmX: [10, 11, 1, -14, -20, -20, -6, 8], // further forward than back, or the glove hides behind the body
+  leftArmY: [1, 2, -1, -10, -14, -14, -6, 0],
+  leftArmZ: [-100, -103, -100, -96, -95, -98, -101, -99],
+  leftForearmX: [2, 0, 4, 16, 28, 36, 30, 12],
+  leftForearmZ: [-28, -32, -29, -25, -24, -28, -30, -28],
+  leftHandX: [6, -4, -10, -8, -6, 4, 10, 10],
+  leftHandZ: [-10, -13, -10, -7, -7, -11, -13, -10],
+}).map(([name, values]) => [name, looped(values.map((value, i) => [ARM_PHASES[i], value]))]));
+const VARIETY = [1, 0.96, 1.04, 0.98];
 const PLANTED = 0.6; // of a step; then both feet are in the air for a moment
 const HEADING = 52, SLOWING = 0.4, BRAKING = 3; // steps
 const NOTICES = 0.56, TURNS = 0.27; // seconds before the last contact
@@ -65,21 +84,29 @@ const STOP = table([0, CATCH, TIP, 0.38, RIGHT_DOWN, LEFT_DOWN, WAVE_AT, SETTLED
   spineY: [-6, -6, -6, -5, -3, 0, 0, 0],
   chestX: [2, 6, 5, 0, -5, -2, 4, 0],
   chestY: [-16, -16, -16, -14, -9, 0, 0, 0],
-  leftArmZ: [-100, -114, -116, -106, -72, -15, -5, 0],
-  leftArmY: [0, 0, 0, 28, 9, 0, 0, 0], // the elbow comes up in front, so the hand stays in a narrow picture
-  leftForearmZ: [-35, -38, -34, 40, 55, 4, -7, 0],
-  leftHandZ: [-10, -10, -8, 8, 10, 2, -3, 0],
   squash: [0, 0, 0, 0, 0.005, 0, 0.03, 0],
+});
+
+// Both arms paddle to keep him up. The left one scoops forward and turns the scoop into the wave; its elbow comes up in
+// front, so the hand stays in a narrow picture. This and FLUNG start where the walk's arms are at a left contact.
+const RAISED = table([0, CATCH, 0.2, 0.27, 0.37, 0.49, 0.63, 0.73, SETTLED], {
+  leftArmX: [10, 2, -10, -4, 0, 0, 0, 0, 0],
+  leftArmY: [1, 2, -4, 16, 28, 9, 0, 0, 0],
+  leftArmZ: [-100, -108, -112, -114, -112, -72, -15, -5, 0],
+  leftForearmX: [2, 8, 24, 10, 0, 0, 0, 0, 0],
+  leftForearmZ: [-28, -36, -36, -28, 34, 55, 4, -7, 0],
+  leftHandX: [6, -10, 4, 8, 0, 0, 0, 0, 0],
+  leftHandZ: [-10, -12, -6, -10, 8, 10, 2, -3, 0],
 });
 
 // The hanging arm is flung out for balance, drops when the right foot is down, and swings out.
 const FLUNG = table([0, 0.1, 0.22, 0.34, 0.46, 0.6, 0.76, 0.95, 1.16, 1.38, ARRIVED], {
-  rightArmX: [2, 12, 18, 13, -5, -17, 9, -8, 5, -2, 0],
-  rightArmZ: [-10, -24, -28, -27, -16, -2, -10, -2, -4, -1, 0],
-  rightForearmX: [-20, -18, -12, -14, -20, -10, 2, -8, 1, -2, 0],
+  rightArmX: [-13, 4, 18, 13, -5, -17, 9, -8, 5, -2, 0],
+  rightArmZ: [-12, -22, -28, -27, -16, -2, -10, -2, -4, -1, 0],
+  rightForearmX: [-15, -22, -12, -14, -20, -10, 2, -8, 1, -2, 0],
   rightForearmZ: [-4, -11, -11, -8, 4, 4, -5, 2, -1, 0, 0],
-  rightHandX: [0, -8, 6, 12, 4, -14, -10, 9, -6, 3, 0],
-  rightHandZ: [0, 10, -14, -16, 10, 10, -6, 3, -2, 0, 0],
+  rightHandX: [6, -8, 6, 12, 4, -14, -10, 9, -6, 3, 0],
+  rightHandZ: [2, 10, -14, -16, 10, 10, -6, 3, -2, 0, 0],
 });
 
 // ---- The jump for joy.
@@ -97,11 +124,11 @@ const JOYFUL = table([0, 0.24, TAKE_OFF, 0.62, LANDING, 1, 1.2, JOY], {
 
 // Thrown up by the jump, still in the air when he lands, then it drops and swings out.
 const CALM = 1.85, THROWN = table([0, 0.24, 0.38, 0.56, 0.75, 0.93, 1.08, 1.24, 1.42, 1.62, CALM], {
-  rightArmX: [0, 18, -8, -14, -10, -8, 9, -8, 4, -2, 0],
-  rightArmZ: [0, -5, -22, -35, -26, -20, -2, -11, -2, -4, 0],
-  rightForearmX: [0, -4, -18, -24, -20, -14, 2, -9, 2, -3, 0],
+  rightArmX: [0, 4, -8, -14, -10, -8, 9, -8, 4, -2, 0], // out to the side in the crouch, or the hip hides the glove
+  rightArmZ: [0, -20, -22, -35, -26, -20, -2, -11, -2, -4, 0],
+  rightForearmX: [0, -20, -18, -24, -20, -14, 2, -18, 6, -3, 0],
   rightForearmZ: [0, 0, -8, -22, -14, -10, 5, -4, 1, 0, 0],
-  rightHandX: [0, 8, 12, -8, -6, 0, -12, 8, -5, 3, 0],
+  rightHandX: [0, 2, 12, -8, -6, 0, -12, 2, 6, -4, 0],
   rightHandZ: [0, 0, 14, -12, -14, -12, 12, -6, 3, -2, 0],
 });
 
@@ -109,7 +136,7 @@ const CALM = 1.85, THROWN = table([0, 0.24, 0.38, 0.56, 0.75, 0.93, 1.08, 1.24, 
 // character's middle: [left, right], each [x, z].
 export function planArrival(aspect, soles) {
   const furthest = mix(0.05, 0.2, clamp((aspect - 1) / 0.59, 0, 1)); // a narrow picture has no room for a big overshoot
-  const start = -(0.2867 * aspect * 6.35 + 1.45), steps = Math.ceil((furthest - 0.07 - start) / 0.375 + BRAKING * (1 - SLOWING) / 2), step = 0.137, end = steps * step;
+  const start = -(0.2867 * aspect * 6.35 + 1.45), steps = Math.ceil((furthest - 0.07 - start) / 0.5 + BRAKING * (1 - SLOWING) / 2), step = 0.185, end = steps * step;
   // Slows down over the last steps, and comes to rest in CATCH seconds after the last contact.
   const glide = SLOWING * CATCH / 2 / step, length = (furthest - start) / (steps - BRAKING * (1 - SLOWING) / 2 + glide), speed = length / step, brake = end - BRAKING * step, mark = furthest - glide * length;
   const settle = curve([[CATCH, furthest], [TIP, furthest * 0.93], [0.38, furthest * 0.6], [RIGHT_DOWN, furthest * 0.25], [LEFT_DOWN, 0]]);
@@ -158,7 +185,7 @@ export function footAt(plan, foot, time) {
   return { x, z, up, yaw: mix(startYaw, to.yaw, go), pitch: tiptoe(u), planted: false };
 }
 
-const EMPTY = { x: 0, z: 0, up: 0, heading: 0, hipsUp: 0, hipsSide: 0, hipsX: 0, hipsY: 0, hipsZ: 0, spineY: 0, spineZ: 0, chestX: 0, chestY: 0, chestZ: 0, breath: 0, squash: 0, rightArmX: 0, rightArmZ: 0, rightForearmX: 0, rightForearmZ: 0, rightHandX: 0, rightHandY: 0, rightHandZ: 0, leftArmY: 0, leftArmZ: 0, leftForearmZ: 0, leftHandZ: 0 };
+const EMPTY = { x: 0, z: 0, up: 0, heading: 0, hipsUp: 0, hipsSide: 0, hipsX: 0, hipsY: 0, hipsZ: 0, spineY: 0, spineZ: 0, chestX: 0, chestY: 0, chestZ: 0, breath: 0, squash: 0, rightArmX: 0, rightArmZ: 0, rightForearmX: 0, rightForearmZ: 0, rightHandX: 0, rightHandY: 0, rightHandZ: 0, leftArmX: 0, leftArmY: 0, leftArmZ: 0, leftForearmX: 0, leftForearmZ: 0, leftHandX: 0, leftHandZ: 0 };
 const add = (pose, more, share = 1) => { for (const name in more) if (name in EMPTY) pose[name] += more[name] * share; };
 const read = (lines, time) => Object.fromEntries(Object.entries(lines).map(([name, line]) => [name, line(time)]));
 
@@ -173,21 +200,25 @@ export function arrivalPose(plan, time, soles, waves = true) {
   const at = lag => (time - lag) / step - plan.steps; // steps before the last contact, a left one
   const bounce = mix(1, VARIETY[(Math.max(0, Math.floor(time / step))) % 4], Math.min(1, Math.max(0, (time / step) % 1) * 5) * walk);
   if (after < 0) {
-    // The hips lead; the chest and head follow a moment later, and the arms hang behind and flop later still.
+    // The hips lead; the chest and head follow a moment later.
     const roll = STEPS.hipsZ(at(0)), behind = STEPS.hipsZ(at(0.035)) - roll;
     add(pose, {
       hipsUp: STEPS.hipsUp(at(0)) * bounce, squash: STEPS.squash(at(0)) * bounce, hipsX: STEPS.hipsX(at(0)), hipsY: STEPS.hipsY(at(0)), hipsZ: roll * bounce, hipsSide: STEPS.hipsSide(at(0)),
       spineZ: behind * 0.45, chestZ: behind * 0.45, chestX: STEPS.chestX(at(0.03)), chestY: STEPS.chestY(at(0.03)),
-      rightArmX: 3 + STEPS.rightArmX(at(0.02)), rightArmZ: -16 - 1.3 * Math.max(0, roll) + 6 * STEPS.flop(at(0.06)), rightForearmX: -8 + 0.9 * STEPS.rightArmX(at(0.04)), rightForearmZ: -9 + 5 * STEPS.flop(at(0.08)), rightHandX: 0.75 * STEPS.rightArmX(at(0.08)), rightHandZ: 9 * STEPS.flop(at(0.1)),
-      leftArmY: 5 + STEPS.leftArmY(at(0.07)), leftArmZ: 3 + 9 * STEPS.flop(at(0.07)), leftForearmZ: 6 + 9 * STEPS.flop(at(0.1)), leftHandZ: 11 * STEPS.flop(at(0.13)),
     }, walk);
-    add(pose, { hipsX: 6, hipsZ: -4, chestX: 2, ...read(FLUNG, 0) }, 1 - walk);
-    add(pose, { leftArmZ: -100, leftForearmZ: -35, leftHandZ: -10 });
+    add(pose, { hipsX: 6, hipsZ: -4, chestX: 2 }, 1 - walk);
+    // The arms swing fully until just before the last contact. They start a little smaller, except sideways (z), which
+    // is also what keeps the left arm down.
+    const arms = read(ARMS, at(0)), swing = mix(0.85, 1, ease(0, 0.75, time)), stopping = ease(end - 0.25 * step, end, time);
+    for (const name in arms) if (!name.endsWith('Z')) arms[name] *= swing;
+    add(pose, arms, 1 - stopping);
+    add(pose, { ...read(FLUNG, 0), ...read(RAISED, 0) }, stopping);
     // First he looks where he is going. Then he sees the viewer: a small start, and the chest turns well before the hips do.
     const notice = ease(end - NOTICES, end - NOTICES + 0.18, time);
     add(pose, { spineY: -6 * notice, chestY: mix(-4, -16, notice), chestX: -5 * ease(end - NOTICES, end - NOTICES + 0.08, time) * (1 - ease(end - NOTICES + 0.1, end - NOTICES + 0.2, time)) });
   } else {
     add(pose, read(STOP, after));
+    add(pose, read(RAISED, after));
     add(pose, read(FLUNG, after), waves ? 1 : 1 - ease(LEFT_DOWN, SETTLED, after)); // in a hurry it is quiet sooner
   }
   pose.heading = plan.heading(time);
@@ -252,6 +283,19 @@ function makeHanging(seed) {
   };
 }
 
+// The raised arm is never quite still either: slow drifts, and a sway after each shift of weight.
+function raisedArm(time, sinceShift, way) {
+  const drift = (size, period, phase) => size * Math.sin(time * Math.PI * 2 / period + phase);
+  const sway = (size, lag) => { const u = Math.max(0, sinceShift - lag); return size * way * Math.exp(-1.8 * u) * Math.sin(u * Math.PI * 2 / 1.1); };
+  return {
+    leftArmZ: drift(2, 4.9, 0.6) + sway(2.5, 0.12),
+    leftForearmZ: -5 + drift(3.5, 3.3, 2) + sway(3.5, 0.24),
+    leftForearmX: drift(4.5, 5.7, 1),
+    leftHandZ: drift(7.5, 2.9, 0.3) + sway(5, 0.36),
+    leftHandX: drift(7.5, 4.3, 2.6),
+  };
+}
+
 // Small things to do while standing: shifting weight, a glance, a little wave. Irregular, and never two at once.
 export function makeIdle(seed = 7) {
   let state = seed, side = 0, from = 0, shiftAt = 0, nextShift = 2, gesture = null, nextGesture = 3.5, lastWave = 0, busyUntil = 0;
@@ -275,6 +319,7 @@ export function makeIdle(seed = 7) {
     const lean = mix(from, side, ease(shiftAt, shiftAt + 0.7, time)); // +1 stands on its left leg
     const pose = { ...EMPTY, breath: breath * start, leftArmZ: late * start, hipsSide: lean * 0.035, hipsZ: -2.5 * lean, spineZ: 1.5 * lean };
     add(pose, hanging(time, time - shiftAt, side - from), start);
+    add(pose, raisedArm(time, time - shiftAt, side - from), start);
     if (gesture?.wave) add(pose, waving(time - gesture.at, 1.5, 0.7, 0.4));
     else if (gesture) {
       const look = ease(0, 0.35, time - gesture.at) * (1 - ease(1.15, 1.65, time - gesture.at)) * gesture.way;
@@ -315,10 +360,10 @@ function jointed(shown) {
       turn('hips', pose.hipsX, pose.hipsY, pose.hipsZ);
       turn('spine', 0, pose.spineY, pose.spineZ);
       turn('chest', pose.chestX, pose.chestY, pose.chestZ);
-      turn('shoulderL', 0, pose.leftArmY, pose.leftArmZ / 2); // two joints share the way down, so the shoulder does not pinch
+      turn('shoulderL', pose.leftArmX, pose.leftArmY, pose.leftArmZ / 2); // two joints share the way down, so the shoulder does not pinch
       turn('upperArmL', 0, 0, pose.leftArmZ / 2);
-      turn('forearmL', 0, 0, pose.leftForearmZ);
-      turn('handL', 0, 0, pose.leftHandZ);
+      turn('forearmL', pose.leftForearmX, 0, pose.leftForearmZ); // x bends this elbow; y would only twist it
+      turn('handL', pose.leftHandX, 0, pose.leftHandZ);
       turn('upperArmR', pose.rightArmX, 0, pose.rightArmZ);
       turn('forearmR', HANG.forearm.x + pose.rightForearmX, 0, HANG.forearm.z + pose.rightForearmZ);
       turn('handR', HANG.hand.x + pose.rightHandX, pose.rightHandY, HANG.hand.z + pose.rightHandZ);

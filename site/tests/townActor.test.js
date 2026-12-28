@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
 import { arrivalPose, curve, footAt, joyPose, makeIdle, planArrival, townActor } from '../src/components/stages/townActor.js';
+import { placeCamera } from '../src/components/stages/townShared.js';
 
 const SOLES = [[0.28, 0.01], [-0.27, 0.01]];
+const RADIANS = Math.PI / 180;
 const SHAPES = [240 / 256, 356 / 224, 2.56];
 
 test('a curve passes through its keys and never swings past them', () => {
@@ -68,4 +71,73 @@ test('a chore done during the walk is celebrated after it', () => {
   actor.celebrate();
   for (let i = 0; i < 60 * 4; i += 1) { actor.play(1 / 60); highest = Math.max(highest, actor.state.up); }
   assert.ok(highest > 0.3);
+});
+
+// The middle of each glove, from its hand joint, measured on the model (which is not in the repository).
+const GLOVES = [new THREE.Vector3(0.03, 0.223, 0.05), new THREE.Vector3(0.013, -0.225, 0.02)];
+
+// The character's joints without its surface, sized as on the stage.
+function skeleton() {
+  const { bones } = JSON.parse(fs.readFileSync(new URL('../scripts/characters/copito.rig.json', import.meta.url)));
+  const shown = new THREE.Group(), joints = {}, at = Object.fromEntries(bones.map(bone => [bone.name, new THREE.Vector3(...bone.at)]));
+  for (const { name, parent } of bones) {
+    joints[name] = Object.assign(new THREE.Bone(), { name });
+    joints[name].position.copy(at[name]);
+    if (parent) joints[name].position.sub(at[parent]);
+    (parent ? joints[parent] : shown).add(joints[name]);
+  }
+  joints.root.position.y += 1;
+  shown.scale.setScalar(1.2);
+  return { shown, joints };
+}
+
+// How both arms look in the picture, 120 times a second from the start of the walk until `after` seconds past its end.
+function watchArms(width, height, after) {
+  const { shown, joints } = skeleton(), actor = townActor(shown), plan = planArrival(width / height, SOLES), camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 50), frames = [];
+  placeCamera(camera);
+  camera.updateMatrixWorld();
+  const place = name => new THREE.Vector3().setFromMatrixPosition(joints[name].matrixWorld);
+  const seen = point => { const { x, y } = point.clone().project(camera); return [(x + 1) * width / 2, (1 - y) * height / 2]; };
+  actor.arrive(width / height);
+  for (let time = 0; time <= plan.end + after; time += 1 / 120) {
+    const chest = seen(place('chest'));
+    frames.push({ time: time - plan.end, arms: ['L', 'R'].map((side, i) => {
+      const shoulder = place(`upperArm${side}`), elbow = place(`forearm${side}`), hand = GLOVES[i].clone().applyMatrix4(joints[`hand${side}`].matrixWorld);
+      const from = seen(shoulder), to = seen(hand);
+      return {
+        x: to[0] - chest[0],
+        y: to[1] - chest[1],
+        swing: Math.atan2(to[0] - from[0], to[1] - from[1]) / RADIANS, // 0 is straight down
+        bend: elbow.clone().sub(shoulder).angleTo(hand.clone().sub(elbow)) / RADIANS,
+      };
+    }) });
+    actor.play(1 / 120);
+  }
+  return { plan, frames };
+}
+const range = values => Math.max(...values) - Math.min(...values);
+
+test('both arms swing and fold alike in the last two strides, against each other', () => {
+  for (const [width, height] of [[356, 224], [240, 256]]) {
+    const { plan: { step }, frames } = watchArms(width, height, 0);
+    for (const from of [-4 * step, -2 * step]) {
+      const stride = frames.filter(({ time }) => time >= from - 1e-6 && time <= from + 2 * step + 1e-6);
+      const [left, right] = [0, 1].map(i => ({ swing: range(stride.map(({ arms }) => arms[i].swing)), bend: range(stride.map(({ arms }) => arms[i].bend)) }));
+      const found = `${width} px wide, from ${from.toFixed(2)} s: ${JSON.stringify({ left, right })}`;
+      assert.ok(Math.min(left.swing, right.swing) >= 25 && Math.abs(left.swing - right.swing) <= 8, found);
+      assert.ok(Math.min(left.bend, right.bend) >= 22 && Math.abs(left.bend - right.bend) <= 6, found);
+      // He walks to the right, so a hand that goes forward goes right: opposite arms move apart and together.
+      const middle = i => stride.reduce((sum, { arms }) => sum + arms[i].x, 0) / stride.length, centres = [middle(0), middle(1)];
+      const together = stride.reduce((sum, { arms }) => sum + (arms[0].x - centres[0]) * (arms[1].x - centres[1]), 0);
+      assert.ok(together < 0, `the arms go the same way: ${found}`);
+    }
+  }
+});
+
+test('neither arm freezes while he catches his balance', () => {
+  for (const [width, height] of [[356, 224], [240, 256]]) {
+    const { frames } = watchArms(width, height, 0.3), held = frames.filter(({ time }) => time >= 0.1 - 1e-6);
+    const paths = [0, 1].map(i => held.slice(1).reduce((sum, { arms }, k) => sum + Math.hypot(arms[i].x - held[k].arms[i].x, arms[i].y - held[k].arms[i].y), 0));
+    assert.ok(Math.min(...paths) >= 15 && Math.min(...paths) >= 0.65 * Math.max(...paths), `${width} px wide: ${paths}`);
+  }
 });
