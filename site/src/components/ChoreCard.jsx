@@ -6,30 +6,20 @@ import { loadFreezerChore } from '../choreModel.js';
 import { cn } from '../lib/utils';
 
 function Character({ character, sails = false, done }) {
-  const [credit, setCredit] = useState(null);
   const container = useRef(null);
   const scene = useRef(null);
   const wasDone = useRef(done);
   useEffect(() => {
     let live = true;
     // The 3D code is large, so it loads on its own after the page. Without WebGL the card works without it.
-    import('./characterScene.js').then(({ mountCharacter }) => { if (live) scene.current = mountCharacter(container.current, character, { sails, onCredit: value => { if (live) setCredit(value); } }); }).catch(() => {});
+    import('./characterScene.js').then(({ mountCharacter }) => { if (live) scene.current = mountCharacter(container.current, character, { sails }); }).catch(() => {});
     return () => { live = false; scene.current?.stop(); scene.current = null; };
   }, [character, sails]);
   useEffect(() => {
     if (done && !wasDone.current) scene.current?.cheer();
     wasDone.current = done;
   }, [done]);
-  return (
-    <>
-      <div ref={container} aria-hidden="true" className="relative overflow-hidden h-56 sm:h-64 w-full" />
-      {credit && (
-        <p className="px-3 pb-2 text-[11px] leading-4 text-center text-slate-600 dark:text-slate-300">
-          {credit.source ? <a className="underline" href={credit.source} target="_blank" rel="noreferrer">{credit.title}</a> : credit.title} by {credit.author} · {credit.license}
-        </p>
-      )}
-    </>
-  );
+  return <div ref={container} aria-hidden="true" className="relative overflow-hidden h-56 sm:h-64 w-full" />;
 }
 
 const doneKey = date => `chore:freezer:${date}`;

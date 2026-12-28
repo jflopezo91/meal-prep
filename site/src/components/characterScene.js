@@ -129,17 +129,9 @@ async function loadModel(url) {
   return new GLTFLoader().parseAsync(data, '');
 }
 
-// Who made a model, from the details Sketchfab writes into its files; null when the file does not say.
-function creditOf(model) {
-  const { title, author, license, source } = model.asset?.extras ?? {};
-  if (![title, author, license].every(value => typeof value === 'string' && value)) return null;
-  const name = value => value.replace(/\s*\(https?:.*\)$/, '');
-  return { title, author: name(author), license: name(license), source: typeof source === 'string' && source.startsWith('https://sketchfab.com/') ? source : null };
-}
-
 // Draws a character in `container`; returns { stop, cheer }. With `sails`, a model file floats on water, seen
-// from the side, instead of hopping. onCredit receives the model file's credit, if it has one. Throws when WebGL is unavailable.
-export function mountCharacter(container, character, { sails = false, onCredit } = {}) {
+// from the side, instead of hopping. Throws when WebGL is unavailable.
+export function mountCharacter(container, character, { sails = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.shadowMap.enabled = true;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -217,7 +209,6 @@ export function mountCharacter(container, character, { sails = false, onCredit }
     release(shown);
     shown = fit(model.scene);
     scene.add(shown);
-    onCredit?.(creditOf(model));
     if (sails) {
       sea = part(new THREE.CylinderGeometry(1.42, 1.3, 0.22, 64), 0x38bdf8, [0, 0.1, 0], scene);
       Object.assign(sea.material, { transparent: true, opacity: 0.75, roughness: 0.15 });
