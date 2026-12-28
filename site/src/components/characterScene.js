@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const HEIGHT = 2.4;
 const CHEER_MS = 1800;
+const SAIL_ANGLE = 0.75;
 
 function part(geometry, color, [x, y, z], parent, scale = null) {
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.55 }));
@@ -128,8 +129,17 @@ async function loadModel(url) {
   return new GLTFLoader().parseAsync(data, '');
 }
 
-// Draws a character in `container`; returns { stop, cheer }. Throws when WebGL is unavailable.
-export function mountCharacter(container, character) {
+// Who made a model, from the details Sketchfab writes into its files; null when the file does not say.
+function creditOf(model) {
+  const { title, author, license, source } = model.asset?.extras ?? {};
+  if (![title, author, license].every(value => typeof value === 'string' && value)) return null;
+  const name = value => value.replace(/\s*\(https?:.*\)$/, '');
+  return { title, author: name(author), license: name(license), source: typeof source === 'string' && source.startsWith('https://sketchfab.com/') ? source : null };
+}
+
+// Draws a character in `container`; returns { stop, cheer }. With `sails`, a model file floats on water, seen
+// from the side, instead of hopping. onCredit receives the model file's credit, if it has one. Throws when WebGL is unavailable.
+export function mountCharacter(container, character, { sails = false, onCredit } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.shadowMap.enabled = true;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -164,7 +174,7 @@ export function mountCharacter(container, character) {
   camera.lookAt(0, 1.2, 0);
 
   let shown = fit(STAND_INS[character]());
-  let mixer = null, stopped = false, cheerUntil = 0;
+  let mixer = null, sea = null, stopped = false, cheerUntil = 0;
   scene.add(shown);
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const draw = () => renderer.render(scene, camera);
@@ -188,6 +198,14 @@ export function mountCharacter(container, character) {
       shown.rotation.y = Math.sin(time * 0.8) * 0.35 - spin * spin * Math.PI * 2; // one full turn that slows down
       const cheer = Math.max(0, Math.min(1, (cheerUntil - now) / 500)); // full, then eases out
       shown.children[0].userData.animate?.(time, cheer);
+      if (sea) {
+        shown.rotation.y += SAIL_ANGLE;
+        shown.rotation.x = Math.sin(time * 1.1) * 0.05;
+        shown.rotation.z = Math.sin(time * 0.9) * 0.06 + cheer * Math.sin(time * 7) * 0.08;
+        shown.position.y = -0.12 + Math.sin(time * 1.4) * 0.05 + cheer * 0.12;
+        draw();
+        return;
+      }
       shown.position.y = (mixer ? 0 : Math.abs(Math.sin(time * 2)) * 0.05) + cheer * Math.abs(Math.sin(time * 8)) * 0.3;
       draw();
     });
@@ -199,6 +217,13 @@ export function mountCharacter(container, character) {
     release(shown);
     shown = fit(model.scene);
     scene.add(shown);
+    onCredit?.(creditOf(model));
+    if (sails) {
+      sea = part(new THREE.CylinderGeometry(1.42, 1.3, 0.22, 64), 0x38bdf8, [0, 0.1, 0], scene);
+      Object.assign(sea.material, { transparent: true, opacity: 0.75, roughness: 0.15 });
+      sea.receiveShadow = true;
+      shown.rotation.y = SAIL_ANGLE;
+    }
     if (model.animations.length && !still) { mixer = new THREE.AnimationMixer(model.scene); mixer.clipAction(model.animations[0]).play(); }
     draw();
   }).catch(() => {}); // the stand-in stays
@@ -209,6 +234,7 @@ export function mountCharacter(container, character) {
     renderer.setAnimationLoop(null);
     release(shown);
     release(floor);
+    if (sea) release(sea);
     sun.dispose();
     environment.dispose();
     renderer.dispose();

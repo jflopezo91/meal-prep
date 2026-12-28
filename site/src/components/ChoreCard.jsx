@@ -5,21 +5,31 @@ import { formatDay } from '../dates.js';
 import { loadFreezerChore } from '../choreModel.js';
 import { cn } from '../lib/utils';
 
-function Character({ character, done }) {
+function Character({ character, sails = false, done }) {
+  const [credit, setCredit] = useState(null);
   const container = useRef(null);
   const scene = useRef(null);
   const wasDone = useRef(done);
   useEffect(() => {
     let live = true;
     // The 3D code is large, so it loads on its own after the page. Without WebGL the card works without it.
-    import('./characterScene.js').then(({ mountCharacter }) => { if (live) scene.current = mountCharacter(container.current, character); }).catch(() => {});
+    import('./characterScene.js').then(({ mountCharacter }) => { if (live) scene.current = mountCharacter(container.current, character, { sails, onCredit: value => { if (live) setCredit(value); } }); }).catch(() => {});
     return () => { live = false; scene.current?.stop(); scene.current = null; };
-  }, [character]);
+  }, [character, sails]);
   useEffect(() => {
     if (done && !wasDone.current) scene.current?.cheer();
     wasDone.current = done;
   }, [done]);
-  return <div ref={container} aria-hidden="true" className="relative overflow-hidden h-56 sm:h-64 w-full" />;
+  return (
+    <>
+      <div ref={container} aria-hidden="true" className="relative overflow-hidden h-56 sm:h-64 w-full" />
+      {credit && (
+        <p className="px-3 pb-2 text-[11px] leading-4 text-center text-slate-600 dark:text-slate-300">
+          {credit.source ? <a className="underline" href={credit.source} target="_blank" rel="noreferrer">{credit.title}</a> : credit.title} by {credit.author} · {credit.license}
+        </p>
+      )}
+    </>
+  );
 }
 
 const doneKey = date => `chore:freezer:${date}`;
@@ -52,7 +62,7 @@ export function ChoreCard({ today }) {
   return (
     <section aria-label="Today's chore" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden grid sm:grid-cols-[15rem_1fr]">
       <div className="bg-gradient-to-b from-sky-100 to-indigo-100 dark:from-sky-950 dark:to-indigo-950">
-        <Character character={person.character} done={done} />
+        <Character character={person.character} sails={person.sails} done={done} />
       </div>
       <div className="p-5 flex flex-col gap-4">
         <div>
