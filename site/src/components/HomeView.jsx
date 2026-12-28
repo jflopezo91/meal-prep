@@ -49,6 +49,9 @@ export function HomeView({ theme, onToggleTheme }) {
     }
   }, []);
 
+  // The 3D code is the largest download of the page: fetch it alongside today's meals.
+  useEffect(() => { import('./characterScene.js').catch(() => {}); }, []);
+
   // Reload when the page comes back into view: a phone or tablet may have kept it open since yesterday.
   useEffect(() => {
     const onVisible = () => { if (document.visibilityState === 'visible') void load(); };

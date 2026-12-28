@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Snowflake } from 'lucide-react';
 import { createReader } from '../readers/index.js';
 import { formatDay } from '../dates.js';
-import { loadFreezerChore } from '../choreModel.js';
+import { assigneeFor, loadFreezerChore } from '../choreModel.js';
 import { cn } from '../lib/utils';
 
 function Character({ character, scenery, done }) {
@@ -47,14 +47,15 @@ export function ChoreCard({ today }) {
   };
 
   if (error) return <div role="alert" className="text-sm text-slate-600 dark:text-slate-300">Could not load today's chore: {error} <button className="ml-2 min-h-11 underline" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>;
-  if (!chore) return <p className="text-sm text-slate-500">Loading today's chore…</p>;
-  const { person, items, forDate, hasPlan } = chore;
+  // Whose turn it is depends only on the date, so the 3D scene starts loading while the chore does.
+  const person = assigneeFor(today);
+  const { items = [], forDate, hasPlan } = chore ?? {};
   return (
     <section aria-label="Today's chore" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden grid sm:grid-cols-[15rem_1fr]">
       <div className="bg-gradient-to-b from-sky-100 to-indigo-100 dark:from-sky-950 dark:to-indigo-950">
         <Character character={person.character} scenery={person.scenery} done={done} />
       </div>
-      <div className="p-5 flex flex-col gap-4">
+      {!chore ? <p className="p-5 text-sm text-slate-500">Loading today's chore…</p> : <div className="p-5 flex flex-col gap-4">
         <div>
           <p className="text-sm font-semibold text-indigo-600 dark:text-indigo-300">{items.length > 0 ? `${person.name}'s turn` : 'No chore today'}</p>
           <h2 className="mt-1 text-lg font-bold flex items-center gap-2"><Snowflake size={18} className="shrink-0 text-sky-500" />{items.length > 0 ? 'Take out of the freezer' : 'Nothing to take out'}</h2>
@@ -74,7 +75,7 @@ export function ChoreCard({ today }) {
             <Check size={18} />{done ? 'Done' : 'Mark as done'}
           </button>
         </>}
-      </div>
+      </div>}
     </section>
   );
 }
