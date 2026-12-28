@@ -7,8 +7,8 @@ const FROZEN = new Set(['chicken', 'beef', 'liver', 'pork', 'fish_salmon', 'fish
 
 // UI stage: the two of you alternate by day. `character` names the stand-in and the optional model file.
 export const PEOPLE = [
-  { id: 'minion', name: 'Minion', character: 'copito' },
-  { id: 'luffy', name: 'Luffy', character: 'pomo', sails: true },
+  { id: 'minion', name: 'Minion', character: 'copito', scenery: 'town' },
+  { id: 'luffy', name: 'Luffy', character: 'pomo', scenery: 'sea' },
 ];
 export function assigneeFor(date) {
   return PEOPLE[Math.abs(Math.round(Date.parse(`${date}T00:00:00Z`) / 86400000)) % PEOPLE.length];
