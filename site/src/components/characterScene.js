@@ -13,16 +13,16 @@ function part(geometry, color, [x, y, z], parent, scale = null) {
 }
 const ball = radius => new THREE.SphereGeometry(radius, 32, 24);
 
-// Copito: a round frost creature with a coral scarf, mittens and a tuft of ice crystals.
+// Copito: a frost creature shaped like an ice pop, with a coral scarf, mittens and a tuft of ice crystals.
 function copito() {
   const root = new THREE.Group();
   const SKIN = 0x8cc4ff, CORAL = 0xff6f61, NAVY = 0x27346b;
-  const outline = new THREE.SplineCurve([[0, 0.12], [0.6, 0.16], [0.95, 0.45], [1.02, 0.8], [0.93, 1.2], [0.78, 1.6], [0.48, 1.93], [0, 2.05]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const outline = new THREE.SplineCurve([[0, 0.12], [0.5, 0.15], [0.76, 0.4], [0.81, 0.8], [0.77, 1.4], [0.72, 2], [0.54, 2.42], [0.28, 2.61], [0, 2.67]].map(([x, y]) => new THREE.Vector2(x, y)));
   part(new THREE.LatheGeometry(outline.getPoints(48).map(point => point.setX(Math.max(point.x, 0))), 64), SKIN, [0, 0, 0], root);
 
   const eyes = [-1, 1].map(side => {
     const eye = new THREE.Group();
-    eye.position.set(side * 0.29, 1.5, 0.72);
+    eye.position.set(side * 0.25, 2.02, 0.62);
     eye.rotation.y = side * 0.3;
     root.add(eye);
     part(ball(0.17), 0x1b2145, [0, 0, 0], eye, [0.85, 1.15, 0.5]).material.roughness = 0.12;
@@ -31,26 +31,26 @@ function copito() {
     part(ball(0.12), 0xffa9b8, [side * 0.2, -0.25, 0.07], eye, [1, 0.6, 0.45]);
     return eye;
   });
-  part(new THREE.TorusGeometry(0.13, 0.03, 12, 32, Math.PI), 0x1b2145, [0, 1.4, 0.9], root).rotation.set(-0.3, 0, Math.PI);
+  part(new THREE.TorusGeometry(0.13, 0.03, 12, 32, Math.PI), 0x1b2145, [0, 1.9, 0.76], root).rotation.set(-0.1, 0, Math.PI);
 
-  part(new THREE.TorusGeometry(0.93, 0.14, 20, 64), CORAL, [0, 1.06, 0], root, [1, 1, 1.25]).rotation.x = Math.PI / 2;
-  const tail = part(new THREE.CapsuleGeometry(0.15, 0.4, 8, 20), CORAL, [0.42, 0.78, 0.98], root, [1, 1, 0.45]);
+  part(new THREE.TorusGeometry(0.74, 0.13, 20, 64), CORAL, [0, 1.44, 0], root, [1, 1, 1.25]).rotation.x = Math.PI / 2;
+  const tail = part(new THREE.CapsuleGeometry(0.15, 0.4, 8, 20), CORAL, [0.34, 1.14, 0.8], root, [1, 1, 0.45]);
   tail.rotation.set(-0.05, 0.35, 0.15);
-  part(ball(0.17), 0xffd9d2, [0.42, 1.04, 0.95], root, [1, 0.9, 0.6]);
+  part(ball(0.17), 0xffd9d2, [0.34, 1.42, 0.79], root, [1, 0.9, 0.6]);
 
   const arms = [-1, 1].map(side => {
     const arm = new THREE.Group();
-    arm.position.set(side * 0.93, 0.86, 0.08);
+    arm.position.set(side * 0.74, 1.2, 0.08);
     root.add(arm);
     part(new THREE.CapsuleGeometry(0.13, 0.28, 8, 20), SKIN, [0, -0.2, 0], arm);
     part(ball(0.21), CORAL, [0, -0.48, 0], arm, [0.9, 1.05, 0.9]);
     part(ball(0.09), CORAL, [-side * 0.17, -0.4, 0.08], arm);
     return arm;
   });
-  for (const side of [-1, 1]) part(ball(0.3), NAVY, [side * 0.42, 0.13, 0.2], root, [0.95, 0.6, 1.3]);
+  for (const side of [-1, 1]) part(ball(0.3), NAVY, [side * 0.36, 0.13, 0.16], root, [0.95, 0.6, 1.3]);
 
   const tuft = new THREE.Group();
-  tuft.position.set(0, 1.98, 0);
+  tuft.position.set(0, 2.58, 0);
   root.add(tuft);
   for (const [x, y, tilt, size] of [[0, 0.22, 0, 1], [-0.2, 0.12, 0.5, 0.72], [0.2, 0.12, -0.5, 0.72]]) {
     const crystal = part(new THREE.OctahedronGeometry(0.17), 0x67e8f9, [x, y, 0], tuft, [size * 0.8, size * 2, size * 0.8]);
