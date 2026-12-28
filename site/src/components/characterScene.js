@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-import { SCENERY, SEA_LEVEL } from './scenery.js';
+import { release } from './stages/common.js';
+import { seaStage } from './stages/sea.js';
+import { townStage } from './stages/town.js';
 
 const HEIGHT = 2.4;
 const CHEER_MS = 1800;
-const SAIL_ANGLE = 0.75;
 
 function part(geometry, color, [x, y, z], parent, scale = null) {
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.55 }));
@@ -113,16 +113,6 @@ function fit(object) {
   return holder;
 }
 
-function release(object) {
-  object.traverse(node => {
-    node.geometry?.dispose();
-    for (const material of [node.material].flat().filter(Boolean)) {
-      for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
-      material.dispose();
-    }
-  });
-}
-
 async function loadModel(url) {
   const response = await fetch(url);
   const data = response.ok ? await response.arrayBuffer() : null;
@@ -131,9 +121,16 @@ async function loadModel(url) {
   return new GLTFLoader().parseAsync(data, '');
 }
 
-// Draws a character in `container`, in front of a backdrop ('sea' or 'town'); returns { stop, cheer }.
-// At sea a model file floats, seen from the side, instead of hopping. Throws when WebGL is unavailable.
-export function mountCharacter(container, character, scenery) {
+// A stage owns everything around the character: backdrop, light, camera and how the character moves.
+//   resize?(width, height)   after the camera's aspect changes
+//   adopt?(shown, isModel)   once, when the character is ready (e.g. to adjust its materials)
+//   pose(shown, state)       place the character; state is { time, cheer, spin, isModel }, cheer and spin run 1 to 0
+//   update(time, shown)      move the scenery; shown is null until the character is ready
+//   draw(), dispose()        dispose frees all the stage made, but not the character
+const STAGES = { sea: seaStage, town: townStage };
+
+// Draws a character in `container` on a stage; returns { stop, cheer }. Throws when WebGL is unavailable.
+export function mountCharacter(container, character, stageName) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.shadowMap.enabled = true;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -141,82 +138,56 @@ export function mountCharacter(container, character, scenery) {
   Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0' });
   container.append(renderer.domElement);
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment();
-  const environment = pmrem.fromScene(room, 0.04);
-  room.dispose();
-  pmrem.dispose();
-  scene.environment = environment.texture;
-  scene.environmentIntensity = 0.55;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x94a3b8, 1));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.8);
-  sun.position.set(2, 5, 4);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.radius = 6;
-  sun.shadow.normalBias = 0.03;
-  Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 4, bottom: -3, near: 0.5, far: 14 });
-  scene.add(sun);
-  const rim = new THREE.DirectionalLight(0xa5c8ff, 1.6); // a cool edge light lifts the character off the background
-  rim.position.set(-3, 3, -4);
-  scene.add(rim);
-  const place = SCENERY[scenery]();
-  place.animate(6, SAIL_ANGLE);
-  scene.add(place.group);
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
-  camera.position.set(0, 1.7, 6);
-  camera.lookAt(0, 1.2, 0);
+  const stage = STAGES[stageName]({ renderer, scene, camera });
 
   let shown = null; // empty until the model file has loaded or turned out to be missing
-  let mixer = null, floating = false, stopped = false, cheerUntil = 0;
+  let isModel = false, mixer = null, stopped = false, cheerUntil = 0;
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const draw = () => renderer.render(scene, camera);
+  const frame = now => {
+    const time = now / 1000;
+    if (shown) {
+      const cheer = Math.max(0, Math.min(1, (cheerUntil - now) / 500)); // full, then eases out
+      const spin = Math.max(0, Math.min(1, (cheerUntil - now) / CHEER_MS));
+      shown.children[0].userData.animate?.(time, cheer);
+      stage.pose(shown, { time, cheer, spin, isModel });
+    }
+    stage.update(time, shown);
+    stage.draw();
+  };
+  const drawStill = () => frame(0);
   const resize = () => {
     const { clientWidth: width, clientHeight: height } = container;
     if (!width || !height) return;
     renderer.setSize(width, height);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    draw();
+    stage.resize?.(width, height);
+    if (still) drawStill(); else frame(performance.now());
   };
   const observer = new ResizeObserver(resize);
   observer.observe(container);
   let last = performance.now();
   if (!still) {
     renderer.setAnimationLoop(() => {
-      const now = performance.now(), time = now / 1000;
+      const now = performance.now();
       mixer?.update((now - last) / 1000);
       last = now;
-      if (!shown) { place.animate(time, SAIL_ANGLE); draw(); return; }
-      const spin = Math.max(0, Math.min(1, (cheerUntil - now) / CHEER_MS));
-      shown.rotation.y = Math.sin(time * 0.8) * 0.35 - spin * spin * Math.PI * 2; // one full turn that slows down
-      const cheer = Math.max(0, Math.min(1, (cheerUntil - now) / 500)); // full, then eases out
-      shown.children[0].userData.animate?.(time, cheer);
-      if (floating) {
-        shown.rotation.y += SAIL_ANGLE;
-        shown.rotation.x = Math.sin(time * 1.1) * 0.05;
-        shown.rotation.z = Math.sin(time * 0.9) * 0.06 + cheer * Math.sin(time * 7) * 0.08;
-        shown.position.y = SEA_LEVEL - 0.3 + Math.sin(time * 1.4) * 0.05 + cheer * 0.12;
-        place.animate(time, shown.rotation.y);
-        draw();
-        return;
-      }
-      place.animate(time, SAIL_ANGLE);
-      shown.position.y = (mixer ? 0 : Math.abs(Math.sin(time * 2)) * 0.05) + cheer * Math.abs(Math.sin(time * 8)) * 0.3;
-      draw();
+      frame(now);
     });
   }
-  const show = object => { shown = fit(object); scene.add(shown); };
+  const show = (object, fromFile) => {
+    isModel = fromFile;
+    shown = fit(object);
+    stage.adopt?.(shown, isModel);
+    scene.add(shown);
+    if (still) drawStill();
+  };
   loadModel(`${import.meta.env.BASE_URL}characters/${character}.glb`).catch(() => null).then(model => {
     if (stopped) { if (model) release(model.scene); return; }
-    if (!model) { show(STAND_INS[character]()); draw(); return; }
-    show(model.scene);
-    if (scenery === 'sea') {
-      floating = true;
-      shown.rotation.y = SAIL_ANGLE;
-      shown.position.y = SEA_LEVEL - 0.3;
-    }
+    if (!model) { show(STAND_INS[character](), false); return; }
+    show(model.scene, true);
     if (model.animations.length && !still) { mixer = new THREE.AnimationMixer(model.scene); mixer.clipAction(model.animations[0]).play(); }
-    draw();
   });
 
   const stop = () => {
@@ -224,9 +195,7 @@ export function mountCharacter(container, character, scenery) {
     observer.disconnect();
     renderer.setAnimationLoop(null);
     if (shown) release(shown);
-    release(place.group);
-    sun.dispose();
-    environment.dispose();
+    stage.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   };
