@@ -1,88 +1,264 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { backdrop, cloud, mesh, paint, release, sky, studioLight } from './common.js';
+import { release } from './common.js';
+import { PICTURES, SUN_FROM, daylight, painted, placeCamera, randomiser } from './townShared.js';
+import tall1 from '../../assets/town/tall.webp';
+import tall2 from '../../assets/town/tall@2x.webp';
+import wide1 from '../../assets/town/wide.webp';
+import wide2 from '../../assets/town/wide@2x.webp';
+import panorama1 from '../../assets/town/panorama.webp';
+import panorama2 from '../../assets/town/panorama@2x.webp';
 
-function house(parent, { x, z, width, height, wall, roof, door }) {
-  const home = new THREE.Group();
-  home.position.set(x, 0, z);
-  parent.add(home);
-  mesh(new RoundedBoxGeometry(width, height, 1.6, 4, 0.12), paint(wall), [0, height / 2, 0], home);
-  // A four-sided cone turned by 45 degrees is a pyramid roof; it overhangs the walls a little.
-  const top = mesh(new THREE.ConeGeometry(0.78, 1, 4), paint(roof), [0, height + 0.4, 0], home, [width * 1.02, 0.95, 1.75]);
-  top.geometry.rotateY(Math.PI / 4);
-  mesh(new RoundedBoxGeometry(0.22, 0.6, 0.22, 2, 0.04), paint('#b9705a'), [width * 0.27, height + 0.6, 0.1], home);
-  const white = paint('#fffaf0'), glass = paint('#8fd3f0', 0.2);
-  const pane = (px, py) => {
-    mesh(new RoundedBoxGeometry(0.46, 0.54, 0.1, 3, 0.05), white, [px, py, 0.81], home);
-    mesh(new RoundedBoxGeometry(0.34, 0.42, 0.1, 3, 0.05), glass, [px, py, 0.84], home);
+// A small shopping lane on a late morning. The street never changes, so it is a picture rendered ahead of time (see
+// scripts/town/); only the character, its shadow and a few drifting details are drawn each frame.
+
+const FILES = { tall: [tall1, tall2], wide: [wide1, wide2], panorama: [panorama1, panorama2] };
+const SHADE = '#4a3f66';
+const WAITING = ['#829fa9', '#9ba4a2', '#958f87', '#937b6d', '#d0b39b', '#e3c5aa'];
+
+// The picture fills the canvas, cropped to its shape. Its colours are final, so it skips tone mapping.
+const PICTURE_VERTEX = /* glsl */`
+uniform vec2 view; varying vec2 vUv;
+void main() { vUv = (uv - 0.5) * view + 0.5; gl_Position = vec4(position.xy, 1.0, 1.0); }`;
+const PICTURE_FRAGMENT = /* glsl */`
+uniform sampler2D map; varying vec2 vUv;
+void main() {
+  gl_FragColor = vec4(texture2D(map, vUv).rgb, 1.0);
+  #include <colorspace_fragment>
+}`;
+
+const blob = (inner = 0) => painted(128, 128, (context, size) => {
+  const fade = context.createRadialGradient(size / 2, size / 2, size / 2 * inner, size / 2, size / 2, size / 2);
+  for (let i = 0; i <= 8; i += 1) fade.addColorStop(i / 8, `rgba(255,255,255,${(1 - i / 8) ** 2 * (1 + i / 4)})`);
+  context.fillStyle = fade;
+  context.fillRect(0, 0, size, size);
+});
+// Draws many faint shifted copies, as a wide lens would.
+function defocus(width, height, radius, draw) {
+  const sharp = document.createElement('canvas');
+  Object.assign(sharp, { width, height });
+  draw(sharp.getContext('2d'), width, height);
+  return painted(width, height, context => {
+    context.globalCompositeOperation = 'lighter';
+    context.globalAlpha = 1 / 40;
+    for (let i = 0; i < 40; i += 1) { const r = Math.sqrt((i + 0.5) / 40) * radius; context.drawImage(sharp, Math.cos(i * 2.4) * r, Math.sin(i * 2.4) * r); }
+  });
+}
+// A twig with leaves that hangs into the picture from the upper left corner.
+const twig = () => defocus(384, 384, 9, (context, size) => {
+  const random = randomiser(4);
+  const spray = (x, y, angle, length) => {
+    context.strokeStyle = '#4a5a3c';
+    context.lineWidth = 5;
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x + Math.cos(angle) * length, y + Math.sin(angle) * length);
+    context.stroke();
+    for (let i = 0; i < 15; i += 1) {
+      const t = (i + 1) / 15, side = i % 2 ? 1 : -1;
+      context.save();
+      context.translate(x + Math.cos(angle) * length * t, y + Math.sin(angle) * length * t);
+      context.rotate(angle + side * random(0.5, 1.1));
+      const long = size * 0.19 * (1.1 - t * 0.45), wide = long * 0.27;
+      const fill = context.createLinearGradient(0, -wide, 0, wide);
+      fill.addColorStop(0, side > 0 ? '#2f8450' : '#93c94f');
+      fill.addColorStop(1, side > 0 ? '#1f6446' : '#459a48');
+      context.fillStyle = fill;
+      context.beginPath();
+      context.moveTo(0, 0);
+      context.bezierCurveTo(long * 0.3, -wide * 1.3, long * 0.75, -wide, long, 0);
+      context.bezierCurveTo(long * 0.75, wide, long * 0.3, wide * 1.3, 0, 0);
+      context.fill();
+      context.restore();
+    }
   };
-  for (let y = 1.55; y < height - 0.3; y += 0.85) for (const side of [-1, 1]) pane(side * width * 0.24, y);
-  pane(width * 0.24, 0.72);
-  mesh(new RoundedBoxGeometry(0.46, 0.95, 0.1, 3, 0.05), paint(door), [-width * 0.24, 0.48, 0.82], home);
-  mesh(new RoundedBoxGeometry(0.72, 0.1, 0.36, 2, 0.04), paint(door), [-width * 0.24, 1.08, 0.95], home);
+  spray(0, size * 0.1, 0.12, size * 0.72);
+  spray(0, size * 0.06, 0.62, size * 0.62);
+  spray(size * 0.04, 0, 1.2, size * 0.5);
+});
+const dapple = () => defocus(256, 256, 10, (context, size) => {
+  const random = randomiser(9);
+  context.fillStyle = '#ffffff';
+  for (let i = 0; i < 46; i += 1) {
+    const reach = Math.sqrt(random()) * size * 0.34, angle = random(0, 6.3);
+    context.save();
+    context.translate(size / 2 + Math.cos(angle) * reach, size / 2 + Math.sin(angle) * reach);
+    context.rotate(random(0, 3));
+    context.beginPath();
+    context.ellipse(0, 0, size * 0.07, size * 0.03, 0, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+});
+
+// Drawn over the picture: shadows on the paving, leaves, petals and dust.
+function liveLayers(scene) {
+  const group = new THREE.Group();
+  scene.add(group);
+  const card = (geometry, options, position, parent = group) => {
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...options }));
+    mesh.position.set(...position);
+    parent.add(mesh);
+    return mesh;
+  };
+  const floor = (width, depth) => new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2);
+  const shadow = new THREE.Mesh(floor(9, 5.5), new THREE.ShadowMaterial({ color: SHADE, opacity: 0.45 }));
+  shadow.position.set(0, 0.004, -0.6);
+  shadow.receiveShadow = true;
+  group.add(shadow);
+  const contact = card(floor(1, 1), { map: blob(), color: '#3b3550', opacity: 0.6 }, [0, 0.008, 0.02]);
+  const shade = card(floor(2.6, 1.6), { map: dapple(), color: SHADE, opacity: 0.2 }, [-1.75, 0.006, 0.75]);
+
+  const corner = new THREE.Group(); // swings around the picture's upper left corner
+  group.add(corner);
+  const leaves = card(new THREE.PlaneGeometry(0.95, 0.95).translate(0.475, -0.475, 0), { map: twig(), toneMapped: false }, [0, 0, 0], corner);
+  leaves.renderOrder = 5;
+
+  const petalShape = new THREE.CircleGeometry(0.035, 8).scale(1, 0.65, 1);
+  const petals = ['#f58fa6', '#ffd9d2', '#f58fa6'].map((color, i) => card(petalShape, { color, side: THREE.DoubleSide }, [-1.3 - i * 0.2, -5, -1.4 - i * 0.3]));
+  const random = randomiser(3), speck = blob();
+  const dust = Array.from({ length: 9 }, () => {
+    const mote = card(new THREE.PlaneGeometry(1, 1), { map: speck, color: '#fff6df', opacity: 0 }, [0, 0, 0]);
+    mote.scale.setScalar(random(0.02, 0.045));
+    return Object.assign(mote, { home: { x: random(0.95, 1.7) * (random() > 0.5 ? 1 : -1), y: random(0.3, 1.5), z: random(-1.2, 0.6), phase: random(0, 6.3) } });
+  });
+
+  return {
+    group,
+    frame(camera) { // the corner of the view at the leaves' distance
+      const point = new THREE.Vector3(-1, 1, 0.5).unproject(camera).sub(camera.position);
+      corner.position.copy(camera.position).addScaledVector(point, (1.8 - camera.position.z) / point.z);
+      corner.position.x -= 0.03;
+      corner.position.y += 0.05;
+      corner.scale.setScalar(THREE.MathUtils.clamp(camera.aspect / 1.59, 0.78, 1) * 0.62);
+    },
+    animate(time, shown) {
+      corner.rotation.z = Math.sin(time * 1.15) * 0.018 + Math.sin(time * 0.71 + 1) * 0.012;
+      shade.position.x = -1.75 + Math.sin(time * 0.9) * 0.05;
+      const lift = Math.min(1, (shown?.position.y ?? 0) / 0.3);
+      contact.visible = Boolean(shown);
+      contact.material.opacity = 0.62 - lift * 0.3;
+      contact.scale.set(1.75 * (1 + lift * 0.1), 1, 1 * (1 + lift * 0.1));
+      petals.forEach((petal, i) => {
+        const t = ((time + i * 4.1) % 12.3) / 7; // falls for 7 s, then rests out of sight
+        petal.visible = t < 1;
+        petal.position.set(-1.25 - i * 0.18 + Math.sin(t * 9 + i) * 0.14 + t * 0.3, 2.5 - t * 2.5, -1.4 - i * 0.3);
+        petal.rotation.set(t * 11 + i, t * 7, t * 5);
+        petal.material.opacity = Math.min(1, t * 6, (1 - t) * 8);
+      });
+      for (const mote of dust) {
+        const { x, y, z, phase } = mote.home, t = (time * 0.045 + phase) % 1;
+        mote.position.set(x + Math.sin(time * 0.3 + phase) * 0.08, y + t * 0.7, z);
+        mote.material.opacity = Math.sin(t * Math.PI) * 0.35;
+      }
+    },
+  };
 }
 
-function town() {
-  const group = new THREE.Group();
-  backdrop((context, width, height) => {
-    sky([[0, '#5bb8f5'], [0.6, '#a9e0fb'], [1, '#fff1d6']])(context, width, height);
-    for (const [x, base, size] of [[0.41, 0.5, 26], [0.58, 0.4, 32], [0.5, 0.26, 18], [0.2, 0.45, 34], [0.8, 0.5, 30]]) cloud(context, x * width, base * height, size, ['#dcecf8', '#ffffff']);
-    // Far roofs, already faded into the sky.
-    context.fillStyle = '#b5cfe6';
-    for (let i = 0, x = 0; x < width; i += 1) { const w = 34 + (i * 37) % 30, h = 70 + (i * 53) % 85; context.fillRect(x, height - h, w - 3, h); x += w; }
-  }, -40, group);
-  const flat = (width, depth, color, y, z) => {
-    const ground = mesh(new THREE.PlaneGeometry(width, depth), paint(color, 0.95), [0, y, z], group);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
+// The model has one texture and one roughness. Read from the texture's colour what each part is made of: glossy
+// skin, brushed grey metal, dark rubber, or matt blue cloth. Only the shading changes, never the colours.
+function dressMaterial(material) {
+  material.roughness = 1;
+  material.envMapIntensity = 0.9;
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', /* glsl */`
+      float high = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), low = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+      float colourful = (high - low) / max(high, 0.001);
+      float cloth = smoothstep(0.02, 0.12, diffuseColor.b - diffuseColor.r);
+      float grey = (1.0 - smoothstep(0.1, 0.3, colourful)) * smoothstep(0.04, 0.12, high);
+      float roughnessFactor = mix(0.46, 0.27, grey);
+      roughnessFactor = mix(roughnessFactor, 0.88, cloth);
+    `);
   };
-  flat(90, 46, '#a5d977', -0.02, -17);
-  flat(90, 8, '#cfae86', 0, 2.2);
-  const joint = paint('#b08e68', 0.95);
-  for (let x = -9.6; x <= 9.6; x += 1.2) mesh(new THREE.PlaneGeometry(0.035, 8), joint, [x, 0.004, 2.2], group).rotation.x = -Math.PI / 2;
-  for (let z = -0.8; z <= 5; z += 1.2) mesh(new THREE.PlaneGeometry(24, 0.035), joint, [0, 0.004, z], group).rotation.x = -Math.PI / 2;
-  flat(90, 2.6, '#667089', 0.004, -3.3);
-  flat(90, 1.1, '#cfae86', 0.006, -5.2);
-  const dash = new THREE.PlaneGeometry(0.7, 0.09), white = paint('#ffffff');
-  for (let x = -12; x <= 12; x += 1.5) mesh(dash, white, [x, 0.012, -3.3], group).rotation.x = -Math.PI / 2;
-  mesh(new RoundedBoxGeometry(60, 0.14, 0.16, 2, 0.05), paint('#e2cba8'), [0, 0.05, -1.95], group);
-
-  [
-    { x: -6.6, z: -7.6, width: 2.1, height: 2.2, wall: '#b9a3e3', roof: '#6f5aa8', door: '#ffd166' },
-    { x: -4, z: -7.4, width: 2.1, height: 2.9, wall: '#ffb4a2', roof: '#d9604c', door: '#3d8f8a' },
-    { x: -1.5, z: -7.7, width: 2, height: 2, wall: '#fff0c9', roof: '#4d9dc4', door: '#e4576b' },
-    { x: 1.1, z: -7.5, width: 2.2, height: 3, wall: '#9adbc5', roof: '#3f8f7c', door: '#f28c5b' },
-    { x: 3.7, z: -7.6, width: 2, height: 2.3, wall: '#ffc6d9', roof: '#c25584', door: '#4a78c2' },
-    { x: 6.3, z: -7.5, width: 2.1, height: 2.8, wall: '#a9d3f5', roof: '#4a6fa8', door: '#f6b83c' },
-  ].forEach(options => house(group, options));
-  const leaf = paint('#5dbb63'), leafLight = paint('#86d072'), trunk = paint('#9a6a4a');
-  for (const [x, size] of [[-5.3, 0.9], [-2.75, 1.1], [2.45, 1], [5, 1.1]]) {
-    mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.9, 10), trunk, [x, 0.45, -5.4], group);
-    mesh(new THREE.SphereGeometry(0.5 * size, 20, 16), leaf, [x, 1.25, -5.4], group);
-    mesh(new THREE.SphereGeometry(0.34 * size, 20, 16), leafLight, [x - 0.15, 1.6, -5.3], group);
-  }
-  const car = new THREE.Group();
-  car.position.set(0, 0, -3.8);
-  group.add(car);
-  mesh(new RoundedBoxGeometry(1.5, 0.42, 0.75, 4, 0.16), paint('#ef5d60', 0.35), [0, 0.42, 0], car);
-  mesh(new RoundedBoxGeometry(0.85, 0.42, 0.66, 4, 0.16), paint('#d9f1fb', 0.2), [-0.08, 0.74, 0], car);
-  for (const x of [-0.45, 0.45]) mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.8, 20), paint('#39405a'), [x, 0.2, 0], car).rotation.x = Math.PI / 2;
-  return { group, animate: time => { car.position.x = ((time * 1.3) % 26) - 13; car.position.y = Math.abs(Math.sin(time * 9)) * 0.02; } };
+  material.needsUpdate = true;
 }
 
 export function townStage({ renderer, scene, camera }) {
-  const stopLight = studioLight(renderer, scene);
-  const place = town();
-  scene.add(place.group);
-  camera.position.set(0, 1.7, 6);
-  camera.lookAt(0, 1.2, 0);
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1;
+  placeCamera(camera);
+
+  // The same sun as in the picture. The softer light around it only matters to the character.
+  scene.add(new THREE.HemisphereLight('#a9d0f4', '#f0c49a', 0.75));
+  const sun = new THREE.DirectionalLight('#ffe8c2', 2.9);
+  sun.position.copy(SUN_FROM).multiplyScalar(9);
+  sun.target.position.set(0.4, 0.8, -0.4);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.radius = 4;
+  sun.shadow.normalBias = 0.02;
+  Object.assign(sun.shadow.camera, { left: -2.4, right: 2.4, top: 2.6, bottom: -2.4, near: 1, far: 16 });
+  const rim = new THREE.DirectionalLight('#fff1dc', 1.8);
+  rim.position.set(3.2, 3.6, -4.5);
+  scene.add(sun, sun.target, rim);
+  let environment = null;
+  const layers = liveLayers(scene);
+
+  // Until the picture arrives: its average colours from top to bottom.
+  const waiting = painted(2, 128, (context, width, height) => {
+    const fill = context.createLinearGradient(0, 0, 0, height);
+    WAITING.forEach((color, i) => fill.addColorStop(i / (WAITING.length - 1), color));
+    context.fillStyle = fill;
+    context.fillRect(0, 0, width, height);
+  });
+  const uniforms = { map: { value: waiting }, view: { value: new THREE.Vector2(1, 1) } };
+  const picture = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms, vertexShader: PICTURE_VERTEX, fragmentShader: PICTURE_FRAGMENT, depthTest: false, depthWrite: false, toneMapped: false }));
+  picture.frustumCulled = false;
+  picture.renderOrder = -1;
+  scene.add(picture);
+
+  let shownAspect = 0, wanted = '', stopped = false;
+  const draw = () => renderer.render(scene, camera);
+  const crop = () => {
+    const change = shownAspect ? camera.aspect / shownAspect : 1;
+    uniforms.view.value.set(Math.min(1, change), Math.min(1, 1 / change));
+  };
+  // Loads the picture for the current shape; the one on screen stays until the new one is decoded.
+  const load = async () => {
+    const { name, aspect } = PICTURES.find(option => camera.aspect <= option.aspect + 0.08) ?? PICTURES.at(-1);
+    const url = FILES[name][renderer.getPixelRatio() > 1.2 ? 1 : 0];
+    if (url === wanted) return;
+    wanted = url;
+    const image = new Image();
+    image.fetchPriority = 'high';
+    image.src = url;
+    try { await image.decode(); } catch { if (wanted === url) wanted = ''; return; } // the next resize tries again
+    if (stopped || wanted !== url) return;
+    const map = new THREE.Texture(image);
+    Object.assign(map, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: false, minFilter: THREE.LinearFilter, needsUpdate: true });
+    uniforms.map.value.dispose();
+    uniforms.map.value = map;
+    shownAspect = aspect;
+    crop();
+    if (still) draw(); // nothing else redraws a still picture
+  };
+
   return {
+    resize() {
+      layers.frame(camera);
+      crop();
+      load();
+    },
+    adopt(shown, isModel) {
+      environment = daylight(renderer); // made only now, so it does not hold up the picture
+      scene.environment = environment.texture;
+      scene.environmentIntensity = 0.5;
+      if (isModel) shown.traverse(node => { if (node.isMesh) for (const material of [node.material].flat()) if (material.isMeshStandardMaterial) dressMaterial(material); });
+    },
     pose(shown, { time, cheer, spin }) {
       shown.rotation.y = Math.sin(time * 0.8) * 0.35 - spin * spin * Math.PI * 2; // one full turn that slows down
       shown.position.y = Math.abs(Math.sin(time * 2)) * 0.05 + cheer * Math.abs(Math.sin(time * 8)) * 0.3;
     },
-    update(time) { place.animate(time); },
-    draw() { renderer.render(scene, camera); },
-    dispose() { release(place.group); stopLight(); },
+    update(time, shown) { layers.animate(time, shown); },
+    draw,
+    dispose() {
+      stopped = true;
+      uniforms.map.value.dispose();
+      picture.geometry.dispose();
+      picture.material.dispose();
+      release(layers.group);
+      sun.dispose();
+      environment?.dispose();
+    },
   };
 }
