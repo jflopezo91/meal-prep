@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const HEIGHT = 2.4;
+const CHEER_MS = 1800;
 
 function part(geometry, color, [x, y, z], parent, scale = null) {
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.55 }));
@@ -97,6 +98,12 @@ function fit(object) {
   const size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
   const scale = HEIGHT / Math.max(size.x * 0.85, size.y, size.z * 0.85, 0.001);
   object.position.sub(new THREE.Vector3(centre.x, box.min.y, centre.z));
+  object.traverse(node => {
+    if (!node.isMesh) return;
+    node.castShadow = true;
+    node.receiveShadow = true;
+    for (const material of [node.material].flat()) if (material.map) material.map.anisotropy = 8; // keeps textures sharp at an angle
+  });
   const holder = new THREE.Group();
   holder.add(object);
   holder.scale.setScalar(scale);
@@ -124,6 +131,7 @@ async function loadModel(url) {
 // Draws a character in `container`; returns { stop, cheer }. Throws when WebGL is unavailable.
 export function mountCharacter(container, character) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.shadowMap.enabled = true;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   // Out of the layout: a canvas in the flow would keep its box from shrinking (e.g. when a phone rotates back).
   Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0' });
@@ -137,8 +145,20 @@ export function mountCharacter(container, character) {
   scene.environmentIntensity = 0.55;
   scene.add(new THREE.HemisphereLight(0xffffff, 0x94a3b8, 1));
   const sun = new THREE.DirectionalLight(0xffffff, 1.8);
-  sun.position.set(2, 4, 5);
+  sun.position.set(2, 5, 4);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.radius = 6;
+  sun.shadow.normalBias = 0.03;
+  Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 4, bottom: -3, near: 0.5, far: 14 });
   scene.add(sun);
+  const rim = new THREE.DirectionalLight(0xa5c8ff, 1.6); // a cool edge light lifts the character off the background
+  rim.position.set(-3, 3, -4);
+  scene.add(rim);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 48), new THREE.ShadowMaterial({ opacity: 0.22 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  scene.add(floor);
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
   camera.position.set(0, 1.7, 6);
   camera.lookAt(0, 1.2, 0);
@@ -164,7 +184,8 @@ export function mountCharacter(container, character) {
       const now = performance.now(), time = now / 1000;
       mixer?.update((now - last) / 1000);
       last = now;
-      shown.rotation.y = Math.sin(time * 0.8) * 0.5;
+      const spin = Math.max(0, Math.min(1, (cheerUntil - now) / CHEER_MS));
+      shown.rotation.y = Math.sin(time * 0.8) * 0.35 - spin * spin * Math.PI * 2; // one full turn that slows down
       const cheer = Math.max(0, Math.min(1, (cheerUntil - now) / 500)); // full, then eases out
       shown.children[0].userData.animate?.(time, cheer);
       shown.position.y = (mixer ? 0 : Math.abs(Math.sin(time * 2)) * 0.05) + cheer * Math.abs(Math.sin(time * 8)) * 0.3;
@@ -187,9 +208,11 @@ export function mountCharacter(container, character) {
     observer.disconnect();
     renderer.setAnimationLoop(null);
     release(shown);
+    release(floor);
+    sun.dispose();
     environment.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   };
-  return { stop, cheer: () => { cheerUntil = performance.now() + 1800; } };
+  return { stop, cheer: () => { cheerUntil = performance.now() + CHEER_MS; } };
 }
