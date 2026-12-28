@@ -165,9 +165,8 @@ export function mountCharacter(container, character, { sails = false } = {}) {
   camera.position.set(0, 1.7, 6);
   camera.lookAt(0, 1.2, 0);
 
-  let shown = fit(STAND_INS[character]());
+  let shown = null; // empty until the model file has loaded or turned out to be missing
   let mixer = null, sea = null, stopped = false, cheerUntil = 0;
-  scene.add(shown);
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const draw = () => renderer.render(scene, camera);
   const resize = () => {
@@ -186,6 +185,7 @@ export function mountCharacter(container, character, { sails = false } = {}) {
       const now = performance.now(), time = now / 1000;
       mixer?.update((now - last) / 1000);
       last = now;
+      if (!shown) return;
       const spin = Math.max(0, Math.min(1, (cheerUntil - now) / CHEER_MS));
       shown.rotation.y = Math.sin(time * 0.8) * 0.35 - spin * spin * Math.PI * 2; // one full turn that slows down
       const cheer = Math.max(0, Math.min(1, (cheerUntil - now) / 500)); // full, then eases out
@@ -202,13 +202,11 @@ export function mountCharacter(container, character, { sails = false } = {}) {
       draw();
     });
   }
-  loadModel(`${import.meta.env.BASE_URL}characters/${character}.glb`).then(model => {
-    if (!model) return;
-    if (stopped) { release(model.scene); return; }
-    scene.remove(shown);
-    release(shown);
-    shown = fit(model.scene);
-    scene.add(shown);
+  const show = object => { shown = fit(object); scene.add(shown); };
+  loadModel(`${import.meta.env.BASE_URL}characters/${character}.glb`).catch(() => null).then(model => {
+    if (stopped) { if (model) release(model.scene); return; }
+    if (!model) { show(STAND_INS[character]()); draw(); return; }
+    show(model.scene);
     if (sails) {
       sea = part(new THREE.CylinderGeometry(1.42, 1.3, 0.22, 64), 0x38bdf8, [0, 0.1, 0], scene);
       Object.assign(sea.material, { transparent: true, opacity: 0.75, roughness: 0.15 });
@@ -217,13 +215,13 @@ export function mountCharacter(container, character, { sails = false } = {}) {
     }
     if (model.animations.length && !still) { mixer = new THREE.AnimationMixer(model.scene); mixer.clipAction(model.animations[0]).play(); }
     draw();
-  }).catch(() => {}); // the stand-in stays
+  });
 
   const stop = () => {
     stopped = true;
     observer.disconnect();
     renderer.setAnimationLoop(null);
-    release(shown);
+    if (shown) release(shown);
     release(floor);
     if (sea) release(sea);
     sun.dispose();
